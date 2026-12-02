@@ -2,7 +2,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.6.5--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
+[![Release](https://img.shields.io/badge/Release-v0.7.0--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DirectX%2011%20%2F%2012)-blue.svg)](#)
 [![Unity Engine](https://img.shields.io/badge/Unity-IL2CPP%2064--bit-lightgrey.svg)](#)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Educational-green.svg)](#legal-disclaimer--eula-compliance)
@@ -21,22 +21,24 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 <div align="center">
 
-## What's New in v0.6.4-alpha
+## What's New in v0.7.0-alpha
 
 </div>
 
-This release expands native performance, localization, construction QoL, and tester-reported stability across all campaigns:
+This release brings full **Pharaoh Lands DLC (v2.4.6)** compatibility, new quality-of-life & combat controls, and critical island-transition stability fixes:
 
-- **100% Native C++ Architecture**: Unlike legacy mods requiring external C# Mono injectors or BepInEx loaders that cause freezes, Kingdom Enhanced runs via a native `version.dll` proxy hooked directly into the game's DirectX 11/12 swapchain and IL2CPP runtime.
-- **Instant Build Mode**: Completes paid construction and wall upgrades immediately (`ConstructionBuildingComponent.AllAutoBuild` & `WorkableBuilding.CompleteConstruction`), distinct from **Hyper Builders**, automatically locking build speed sliders while active.
-- **Full Arabic Localization & Right-to-Left (RTL) UI**: Complete Arabic dictionary with contextual shaping, bidirectional text reordering, mirrored sidebar/tab grids, right-aligned checkboxes/combos/sliders, localized minimap POIs, and RTL toasts.
-- **7-Language Native Font Localization**: Full typography support for **English**, **中文 (Chinese)**, **한국어 (Korean)**, **Español (Spanish)**, **Deutsch (German)**, **Français (French)**, and **العربية (Arabic)**.
-- **Customizable Top-Center Status Bar HUD (`F5` / `F4` Sync)**: Toggleable translucent status bar showing live time, phase, day/season, purse coins, treasury balance, and gems, with configurable hotkey (`F4` Monitor HUD sync or dedicated key) and background opacity (`0%`–`95%`).
-- **Dual-Side Wall Forest Clearing & Render Safety**: Safely clears trees outward from both West and East perimeter walls in a single action with vagrant/merchant sanctuary protection and click cooldown.
-- **Fire Arrows & Performance Optimization**: Standalone Flaming Arrows without forced fire-rate multiplier, low-overhead `hk_ArcherUpdate` fast-exit & cached tower checks, throttled Instant Build scans, and non-blocking snapshot UI telemetry.
-- **Bottom-Right On-Screen Action Toasts**: Real-time visual feedback notifications for hotkey toggles, spawns, drops, banking actions, and config save/load.
-- **Royal Banking & Treasury Sync**: Direct vault deposit/withdraw, automatic purse overflow & ground coin sweeper, bounds-checked balance sync, and snapshot-backed vault unlock state across islands.
-- **Knight Squad Tactical Transfer & Boat Automation**: Rally knight squads cleanly between West and East walls, and complete/launch island shipwrecks automatically.
+- **Full Pharaoh Lands DLC Support (v2.4.6)**:
+  - **4 Pharaoh Divine Weapons**: Equip **Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, and **Scepter of Khonsu** directly into the monarch's hands in Pharaoh Lands.
+  - **7 Pharaoh Lands Mounts**: Spawn & track **Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, and **Skeleton Horse** across the spawner, HUD, minimap, and encyclopedia catalog.
+  - **New Units, Hermit, Statue & Greed**: Spawn & monitor **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, and **Lurkers** (with safe biome gating).
+- **Cut Selected Trees (`T`) & Auto-Chop Selected Trees**:
+  - Press **`T`** (configurable in Settings) or click **Cut Selected / Marked Trees** in Lab to instantly fell highlighted or marked trees with full coin yields.
+  - Toggle **Auto-Chop Selected Trees** (plus optional toggle hotkey) so any tree you mark for chopping falls immediately without waiting for builders.
+- **Drop Farmer Tool & DLC Tools**: Drop **Scythe (Farmer)** anywhere, plus **Javelin** and **Papyrus Scroll** (targeting active Workers/Farmers) in Pharaoh Lands.
+- **Mount Ability No Cooldown**: Toggle in Cheats to remove cooldown timers across all mount abilities (including all Pharaoh Lands mounts).
+- **Clear Weather Clears Sandstorms**: **Clear Weather** in Lab now also suppresses Pharaoh Lands sandstorm particles and screen haze (`SandstormController`).
+- **New-Island Spawner Availability Fix**: Fixed the issue where citizen spawn buttons could become disabled after sailing to a new island until a full game restart, plus v2.4.6 IL2CPP field fixes (`CelestialBody.isBloodMoon`, `Damageable._hitPoints`, `WorkableBuilding._constructionBuilding`).
+- **Full 7-Language Localization**: Complete EN / ZH / KO / ES / DE / FR / AR translations (including RTL Arabic shaping) for all new Pharaoh Lands content and controls.
 
 ---
 
@@ -107,8 +109,10 @@ This release expands native performance, localization, construction QoL, and tes
 | **Spacebar** | Launch Catapult Boulder (in facing direction) |
 | **C** | Drop Coins (Configurable burst amount) |
 | **G** | Drop Gems (Configurable burst amount) |
+| **T** | Cut Selected / Marked Trees (Configurable) |
+| **F** | Trigger Equipped Divine Weapon Special Ability |
 
-*All hotkeys can be fully customized in-game via **Menu -> Settings** or directly in `KingdomEnhanced.ini`.*
+*All hotkeys (including optional Auto-Chop Trees toggle hotkey) can be customized in-game via **Menu -> Settings** or directly in `KingdomEnhanced.ini`.*
 
 ---
 
@@ -118,7 +122,7 @@ This release expands native performance, localization, construction QoL, and tes
 
 </div>
 
-1. Download the latest release archive (`KingdomEnhanced-v0.6.4-alpha.zip`).
+1. Download the latest release archive (`KingdomEnhanced-v0.7.0-alpha.zip`).
 2. Extract the archive contents (`version.dll` and `README.txt`).
 3. Move `version.dll` directly into your Kingdom Two Crowns game folder (the directory containing `KingdomTwoCrowns.exe`):
    - *Example Steam path*: `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`

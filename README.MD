@@ -13,7 +13,6 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 <br/>
 
-<img width="750" alt="Kingdom Enhanced Banner" src="https://raw.githubusercontent.com/Zaykus/KingdomEnhanced/main/preview.png" />
 
 </div>
 

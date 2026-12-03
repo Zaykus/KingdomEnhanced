@@ -21,24 +21,20 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 <div align="center">
 
-## What's New in v0.7.0-alpha
+## What's New in v0.7.2-alpha
 
 </div>
 
-This release brings full **Pharaoh Lands DLC (v2.4.6)** compatibility, new quality-of-life & combat controls, and critical island-transition stability fixes:
+This release debuts the **Royal Music Hub**, hardens **DirectX 11 overlay rendering**, and builds on full **Pharaoh Lands DLC (v2.4.6+)** compatibility:
 
-- **Full Pharaoh Lands DLC Support (v2.4.6)**:
-  - **4 Pharaoh Divine Weapons**: Equip **Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, and **Scepter of Khonsu** directly into the monarch's hands in Pharaoh Lands.
-  - **7 Pharaoh Lands Mounts**: Spawn & track **Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, and **Skeleton Horse** across the spawner, HUD, minimap, and encyclopedia catalog.
-  - **New Units, Hermit, Statue & Greed**: Spawn & monitor **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, and **Lurkers** (with safe biome gating).
-- **Cut Selected Trees (`T`) & Auto-Chop Selected Trees**:
-  - Press **`T`** (configurable in Settings) or click **Cut Selected / Marked Trees** in Lab to instantly fell highlighted or marked trees with full coin yields.
-  - Toggle **Auto-Chop Selected Trees** (plus optional toggle hotkey) so any tree you mark for chopping falls immediately without waiting for builders.
-- **Drop Farmer Tool & DLC Tools**: Drop **Scythe (Farmer)** anywhere, plus **Javelin** and **Papyrus Scroll** (targeting active Workers/Farmers) in Pharaoh Lands.
-- **Mount Ability No Cooldown**: Toggle in Cheats to remove cooldown timers across all mount abilities (including all Pharaoh Lands mounts).
-- **Clear Weather Clears Sandstorms**: **Clear Weather** in Lab now also suppresses Pharaoh Lands sandstorm particles and screen haze (`SandstormController`).
-- **New-Island Spawner Availability Fix**: Fixed the issue where citizen spawn buttons could become disabled after sailing to a new island until a full game restart, plus v2.4.6 IL2CPP field fixes (`CelestialBody.isBloodMoon`, `Damageable._hitPoints`, `WorkableBuilding._constructionBuilding`).
-- **Full 7-Language Localization**: Complete EN / ZH / KO / ES / DE / FR / AR translations (including RTL Arabic shaping) for all new Pharaoh Lands content and controls.
+- **Royal Music Hub (`[ MUSIC ]` Tab)**: Full in-game soundtrack jukebox with active campaign/biome track browser, live seekbar, transport controls (**Prev / Play / Pause / Stop / Next**), Speed/Pitch control (`0.50x`–`2.00x`), **Repeat Off / One / All / Shuffle**, **Lock Track**, persistent **Favorites** playlist, **Music-Only Mode** (mute game SFX while keeping music playing), smooth crossfades, song toasts, and configurable **Play/Pause** & **Next Track** hotkeys.
+- **DirectX 11 Overlay Hardening**: Added `IDXGISwapChain1::Present1` hooking, `*_TYPELESS`/sRGB/MSAA RTV fallbacks, font atlas GPU texture-size cap, GPU predication save/restore, and device-switch recovery for maximum DX11 compatibility.
+- **GitHub Releases Auto-Updater & Detailed Logs**: Built-in update checker in Settings with one-click download/install, plus optional **Detailed Runtime Logs (Menu Only)** with category filter pills (`All`, `Action`, `Success`, `Error`, `Detail`).
+- **Instant Top Island Map & Clear Forest Protection**: Newly built walls, farmhouses, citizen houses, and boats/wharves update instantly on the Top Island Map; **Clear Forest Near Walls** now protects Merchant & Vagrant camps (`6.5m` safety radius + Lab toggle) without falsely blocking Hermit Cabins.
+- **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**:
+  - **4 Pharaoh Divine Weapons** (Staff of Ra, Book of the Dead, Flail of Anubis, Scepter of Khonsu), **7 Pharaoh Lands Mounts**, **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, and **Lurkers**.
+  - **Cut Selected Trees (`T`) & Auto-Chop Selected Trees**, **Mount Ability No Cooldown**, **Drop Scythe / Javelin / Papyrus**, and **Clear Weather** sandstorm suppression.
+  - **Full 7-Language Localization**: Complete EN / ZH / KO / ES / DE / FR / AR translations (including RTL Arabic shaping).
 
 ---
 
@@ -85,10 +81,15 @@ This release brings full **Pharaoh Lands DLC (v2.4.6)** compatibility, new quali
 - **Quick Filter Pills**: Toggle specific categories (All, Camps, Mounts, Shrines/Chests, Defense, Threats) with zero frame stutter.
 
 ### 6. Kingdom Monitor HUD (F4) & Top Status Bar (F5)
-- **Real-Time Census**: Live demographic breakdown (Peasants, Archers, Builders, Knights, Squires, Pikemen, Ninjas, Farmers, Beggars).
+- **Real-Time Census**: Live demographic breakdown (Peasants, Archers, Builders, Knights, Squires, Pikemen, Ninjas, Farmers, Javelin Throwers, Beggars).
 - **Fortifications & Economy**: Fortified perimeter status, standing walls, portal counts, purse coins, vault coins, and gems.
 - **Mount Telemetry**: Active steed name, mount feed status, and live stamina gauge (`N` toggles the Mount Stamina Bar).
 - **Customizable Appearance & Top Bar**: Configurable F5 / F4-sync Top Status Bar hotkey, adjustable background opacity sliders, and full 7-language localization including Right-to-Left (RTL) Arabic.
+
+### 7. Royal Music Hub (`[ MUSIC ]` Tab)
+- **In-Game Soundtrack Jukebox**: Browse and play any track from the active campaign/biome with a live seekbar and full transport controls (Prev / Play / Pause / Stop / Next).
+- **Playback Controls & Mixer**: Adjust Speed/Pitch (`0.50x`–`2.00x`), switch Repeat modes (`Off` / `One` / `All` / `Shuffle`), **Lock Track** against game overrides, save persistent **Favorites**, enable **Music-Only Mode** (mute game SFX while keeping music playing), and use smooth crossfades.
+- **Media Hotkeys**: Bind custom **Music Play/Pause** and **Next Track** hotkeys directly in Settings.
 
 ---
 
@@ -112,7 +113,7 @@ This release brings full **Pharaoh Lands DLC (v2.4.6)** compatibility, new quali
 | **T** | Cut Selected / Marked Trees (Configurable) |
 | **F** | Trigger Equipped Divine Weapon Special Ability |
 
-*All hotkeys (including optional Auto-Chop Trees toggle hotkey) can be customized in-game via **Menu -> Settings** or directly in `KingdomEnhanced.ini`.*
+*All hotkeys (including optional Auto-Chop Trees and Music Play/Pause & Next Track hotkeys) can be customized in-game via **Menu -> Settings** or directly in `KingdomEnhanced.ini`.*
 
 ---
 
@@ -122,7 +123,7 @@ This release brings full **Pharaoh Lands DLC (v2.4.6)** compatibility, new quali
 
 </div>
 
-1. Download the latest release archive (`KingdomEnhanced-v0.7.0-alpha.zip`).
+1. Download the latest release archive (`KingdomEnhanced-v0.7.2-alpha.zip`).
 2. Extract the archive contents (`version.dll` and `README.txt`).
 3. Move `version.dll` directly into your Kingdom Two Crowns game folder (the directory containing `KingdomTwoCrowns.exe`):
    - *Example Steam path*: `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
@@ -177,7 +178,10 @@ SpeedMultiplier=2.00
 **A:** No. All rendering is synchronized to the native swapchain present pipeline, and engine interactions run asynchronously on Unity's main thread to prevent frame drops, lag, or stutter.
 
 #### Q: Can I use this on all DLCs?
-**A:** Yes. Fully compatible with Medieval (Classic), Shogun, Dead Lands, Norse Lands, and Call of Olympus.
+**A:** Yes. Fully compatible with Medieval (Classic), Shogun, Dead Lands, Norse Lands, Call of Olympus, and Pharaoh Lands.
+
+#### Q: The mod loads in `KingdomEnhanced.log` and hotkeys work, but the overlay/menu is not visible on screen. How do I fix it?
+**A:** Overlay tools such as **RivaTuner Statistics Server (RTSS)** / **MSI Afterburner** can conflict with the DirectX overlay hook. Open **RivaTuner Statistics Server**, add `KingdomTwoCrowns.exe`, and set **Application Detection Level** to **None**.
 
 ---
 

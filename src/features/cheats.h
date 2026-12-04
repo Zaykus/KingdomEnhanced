@@ -3,17 +3,60 @@
 #include <functional>
 
 void InitFeatures();
+bool IsGamePlaying();
+extern volatile bool g_isGamePlaying;
+extern volatile bool g_isExiting;
 void* GetCurrentPlayer();
+void* GetPlayerWallet();
+void* GetKingdomSingleton();
+float GetLiveMonarchX();
 void QueueAction(std::function<void()> act);
 
 // Cheat Actions
 
+void AddCoins(int count);
 void DropCoins(int count);
 void AddGems(int count);
+void DropGems(int count);
 void FillWallet();
-void LaunchBoulder();
+void ClearPlayerBag();
 void KillAllEnemies();
 void DestroyAllPortals();
 void RecruitAllVagrants();
 void MaxArmy();
-void DropTool(const char* toolType); // "Archer" or "Builder"
+void DropTool(const char* toolType); // "Archer", "Builder", "Farmer", "Pike", "Katana", "Shield", "Javelin", or "Papyrus"
+void DropShield();
+void LaunchBoulder();
+
+// Banker Vault & Coin Management
+bool IsBankUnlocked();
+int  GetBankVaultCoins();
+void DepositToBankVault(int amount);
+void WithdrawFromBankVault(int amount);
+void SweepGroundCoinsToBank(bool silent = false);
+
+// Army & Defense Management
+extern int g_activeKnightSide;
+void TransferKnightSquad(int fromSide, int toSide); // Side: -1 = Left (West), 1 = Right (East)
+void RepairAllWalls();
+void CompleteAndLaunchBoat();
+void ClearForestNearWalls();
+void CutSelectedTrees();
+void SetAutoChopTrees(bool enable);
+void EquipSpecialWeapon(int weaponType);
+int  GetCurrentSpecialWeapon();
+void TriggerSpecialWeapon();
+void SetWalletCapacity(void* wallet, int cap);
+void SetWalletCapacity1000(void* wallet);
+void RefreshWalletCapacity();
+void ApplyBagLimits();
+void UpdateBuilderBuffs();
+void UpdateInstantBuild();
+void ApplyArtemisSettings(void* weaponComp);
+void ApplyThorSettings(void* thorComp);
+void RefreshThorSettings();
+void UpdateActiveBagCoinsScale();
+void ReapplySpecialWeaponSettings();
+int  GetActiveBiomeIndex();
+void ResetCheatsToVanilla();
+void ResetBankCache();

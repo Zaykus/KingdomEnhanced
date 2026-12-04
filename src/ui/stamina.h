@@ -9,3 +9,5 @@ void CycleStaminaBarStyle();
 void CycleStaminaBarPosition();
 const char* GetStaminaStyleName();
 const char* GetStaminaPositionName();
+const char* GetStaminaStyleRawName();
+const char* GetStaminaPositionRawName();

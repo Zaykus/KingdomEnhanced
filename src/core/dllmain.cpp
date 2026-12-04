@@ -4,6 +4,8 @@
 #include "MinHook.h"
 #include "il2cpp.h"
 #include "config.h"
+#include "updater.h"
+#include "build_config.h"
 
 // Forward declarations for other subsystem initializers
 void InitFeatures();
@@ -57,6 +59,9 @@ static void Resolve() {
     // Start DX11 swap chain overlay hook
     StartDX11Hook();
 
+    // Start optional GitHub background update check
+    InitUpdater();
+
     Log("Kingdom Enhanced is READY!");
 }
 
@@ -106,14 +111,23 @@ static DWORD WINAPI WatchdogThread(LPVOID) {
             break;
         }
     }
-    // Prevent thread termination while attached to IL2CPP GC
-    while (g_resolved) {
-        Sleep(60000);
+    // Prevent thread termination while attached to IL2CPP GC, but exit cleanly on shutdown
+    extern volatile bool g_isExiting;
+    while (g_resolved && !g_isExiting) {
+        Sleep(1000);
     }
     return 0;
 }
 
-BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
+BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpReserved) {
+    if (reason == DLL_PROCESS_DETACH) {
+        extern volatile bool g_isExiting;
+        g_isExiting = true;
+        if (!lpReserved) {
+            SaveConfig();
+        }
+        return TRUE;
+    }
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(hinst);
     LoadRealVersion();
@@ -129,10 +143,15 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
         return TRUE;
     }
 
-    Log("Kingdom Enhanced injected into %s (PID %lu)", exeName, GetCurrentProcessId());
+#if KE_BUILD_DEV
+    Log("Kingdom Enhanced Dev injected into %s (PID %lu)", exeName, GetCurrentProcessId());
+#else
+    Log("Kingdom Enhanced v%s (%s) injected into %s (PID %lu)", MOD_VERSION_STR, KE_CHANNEL_NAME, exeName, GetCurrentProcessId());
+#endif
     
-    // Load config from KingdomEnhanced.ini
+    // Load config from KingdomEnhanced.ini and remove any previous update backup
     LoadConfig();
+    CleanupOldUpdateBinary();
 
     if (MH_Initialize() != MH_OK) {
         Log("MH_Initialize failed!");

@@ -1,0 +1,19 @@
+﻿# Build outputs & binaries
+build/
+*.dll
+*.o
+*.obj
+*.exe
+*.pdb
+*.dmp
+*.log
+*.zip
+
+# Local runtime config
+KingdomEnhanced.ini
+
+# Local compiler toolchain & scratch scripts
+tools/w64devkit/
+tools/*.ps1
+tools/*.py
+tools/*.txt

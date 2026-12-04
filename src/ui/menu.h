@@ -2,4 +2,5 @@
 
 void RenderModMenu();
 int GetActiveTab();
+void SetActiveTab(int tab);
 

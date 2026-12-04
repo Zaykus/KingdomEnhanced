@@ -5,17 +5,36 @@
 #include "fonts.h"
 #include "i18n.h"
 #include "config.h"
+#include "build_config.h"
+#include "updater.h"
 #include "cheats.h"
 #include "spawner.h"
 #include "lab.h"
 #include "hard.h"
-#include "monitor.h"
+#include "monitor_view.h"
+#include "monitor_reader.h"
+#if KE_ENABLE_MUSIC_HUB
+#include "music_player.h"
+#endif
 #include "stamina.h"
 #include "il2cpp.h"
+#include "arabic_shaper.h"
 #include <cstdio>
 #include <cmath>
+#include <algorithm>
 #include <string>
 #include <vector>
+
+#if KE_ENABLE_MUSIC_HUB
+static constexpr int TAB_IDX_MUSIC    = 6;
+static constexpr int TAB_IDX_SETTINGS = 7;
+static constexpr int TAB_IDX_LOGS     = 8;
+static constexpr int TAB_COUNT        = 9;
+#else
+static constexpr int TAB_IDX_SETTINGS = 6;
+static constexpr int TAB_IDX_LOGS     = 7;
+static constexpr int TAB_COUNT        = 8;
+#endif
 
 static int s_activeTab = 0;
 
@@ -23,11 +42,502 @@ int GetActiveTab() {
     return s_activeTab;
 }
 
+void SetActiveTab(int tab) {
+    s_activeTab = tab;
+}
+
+static inline void RenderSliderLabel(const char* label) {
+    if (!label) return;
+    const char* id_pos = strstr(label, "##");
+    if (id_pos) {
+        ImGui::TextUnformatted(label, id_pos);
+    } else {
+        ImGui::TextUnformatted(label);
+    }
+}
+
+static inline void ToastToggle(const char* labelKey, bool enabled) {
+    std::string msg = TR_FMT("TOAST_TOGGLE_FMT", TR_RAW(labelKey), TR_RAW(enabled ? "STATE_ON" : "STATE_OFF"));
+    AddToast(TR_RAW("TOAST_MOD_TAG"), enabled ? LogType::Success : LogType::Info, "%s", msg.c_str());
+}
+
+static inline void DrawAlignedText(const ImVec4& col, const char* text) {
+    if (!text) return;
+    if (IsRTL()) {
+        float startX = ImGui::GetCursorPosX();
+        float availW = ImGui::GetContentRegionAvail().x;
+        float textW = ImGui::CalcTextSize(text).x;
+        if (availW > textW) {
+            ImGui::SetCursorPosX(startX + availW - textW);
+        }
+    }
+    ImGui::TextColored(col, "%s", text);
+}
+
+static inline void DrawAlignedTextPlain(const char* text) {
+    if (!text) return;
+    if (IsRTL()) {
+        float startX = ImGui::GetCursorPosX();
+        float availW = ImGui::GetContentRegionAvail().x;
+        float textW = ImGui::CalcTextSize(text).x;
+        if (availW > textW) {
+            ImGui::SetCursorPosX(startX + availW - textW);
+        }
+    }
+    ImGui::TextUnformatted(text);
+}
+
+static inline void PrepareRTLWidgetRight(const char* label, float widgetW, const char* id_pos) {
+    float startX = ImGui::GetCursorPosX();
+    float availW = ImGui::GetContentRegionAvail().x;
+    float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    ImVec2 labelSize = label ? ImGui::CalcTextSize(label, id_pos) : ImVec2(0.0f, 0.0f);
+
+    float boxX = startX + availW - widgetW;
+    if (boxX < startX) boxX = startX;
+    float textX = boxX - spacing - labelSize.x;
+    if (textX < startX) textX = startX;
+
+    ImGui::SetCursorPosX(textX);
+    ImGui::AlignTextToFramePadding();
+    RenderSliderLabel(label);
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(boxX);
+}
+
+static inline bool CheckboxSaved(const char* label, bool* v) {
+    if (IsRTL()) {
+        const char* id_pos = label ? strstr(label, "##") : nullptr;
+        ImGui::PushID(label);
+        PrepareRTLWidgetRight(label, ImGui::GetFrameHeight(), id_pos);
+        bool res = (ImGui::Checkbox)("##cb", v);
+        ImGui::PopID();
+        return res;
+    }
+    return (ImGui::Checkbox)(label, v);
+}
+
+static inline bool RadioButtonSavedBool(const char* label, bool active) {
+    if (IsRTL()) {
+        const char* id_pos = label ? strstr(label, "##") : nullptr;
+        ImGui::PushID(label);
+        PrepareRTLWidgetRight(label, ImGui::GetFrameHeight(), id_pos);
+        bool res = ImGui::RadioButton("##rb", active);
+        ImGui::PopID();
+        return res;
+    }
+    return ImGui::RadioButton(label, active);
+}
+
+static inline bool RadioButtonSavedInt(const char* label, int* v, int v_button) {
+    if (IsRTL()) {
+        const char* id_pos = label ? strstr(label, "##") : nullptr;
+        ImGui::PushID(label);
+        PrepareRTLWidgetRight(label, ImGui::GetFrameHeight(), id_pos);
+        bool res = ImGui::RadioButton("##rb", v, v_button);
+        ImGui::PopID();
+        return res;
+    }
+    return ImGui::RadioButton(label, v, v_button);
+}
+
+struct SliderLayoutMetrics {
+    float startX = 0.0f;
+    float availW = 0.0f;
+    float btnSize = 0.0f;
+    float spacing = 0.0f;
+    float labelW = 0.0f;
+    float trackW = 120.0f;
+    float trackX = 0.0f;
+    float btnX = 0.0f;
+    float textX = 0.0f;
+    bool singleLine = true;
+};
+
+static inline SliderLayoutMetrics ComputeSliderLayout(const char* label) {
+    SliderLayoutMetrics m;
+    m.startX = ImGui::GetCursorPosX();
+    m.availW = ImGui::GetContentRegionAvail().x;
+    m.btnSize = ImGui::GetFrameHeight();
+    m.spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+
+    const char* id_pos = label ? strstr(label, "##") : nullptr;
+    m.labelW = label ? ImGui::CalcTextSize(label, id_pos).x : 0.0f;
+
+    float maxTrackW = m.availW - m.labelW - m.btnSize - (m.spacing * 3.0f);
+    float scale = (g_config.uiScale > 0.5f) ? g_config.uiScale : 1.0f;
+    float desiredTrackW = 240.0f * scale;
+    m.singleLine = (maxTrackW >= 110.0f);
+    m.trackW = m.singleLine ? ((desiredTrackW < maxTrackW) ? desiredTrackW : maxTrackW)
+                            : (m.availW - m.btnSize - m.spacing);
+    if (m.trackW < 50.0f) m.trackW = 50.0f;
+
+    if (IsRTL()) {
+        float rightX = m.startX + m.availW;
+        if (m.singleLine) {
+            m.trackX = rightX - m.trackW;
+            m.btnX = m.trackX - m.spacing - m.btnSize;
+            m.textX = m.btnX - m.spacing - m.labelW;
+            if (m.textX < m.startX) m.textX = m.startX;
+        } else {
+            m.textX = rightX - m.labelW;
+            if (m.textX < m.startX) m.textX = m.startX;
+            m.btnX = m.startX;
+            m.trackX = m.btnX + m.btnSize + m.spacing;
+        }
+    }
+    return m;
+}
+
+static inline bool SliderFloatSaved(const char* label, float* v, float v_min, float v_max, const char* format = "%.2fx", float default_val = 1.0f) {
+    ImGui::PushID(label);
+    SliderLayoutMetrics m = ComputeSliderLayout(label);
+    bool changed = false;
+
+    if (IsRTL()) {
+        ImGui::SetCursorPosX(m.textX);
+        if (m.singleLine) ImGui::AlignTextToFramePadding();
+        RenderSliderLabel(label);
+
+        if (m.singleLine) {
+            ImGui::SameLine();
+        }
+        ImGui::SetCursorPosX(m.btnX);
+        if (ImGui::Button("\xe2\x9f\xb3##r", ImVec2(m.btnSize, m.btnSize))) {
+            *v = default_val;
+            changed = true;
+            MarkConfigDirty();
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Reset: %.2f", default_val);
+        }
+
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(m.trackX);
+        ImGui::SetNextItemWidth(m.trackW);
+        if (ImGui::SliderFloat("##s", v, v_min, v_max, format)) {
+            changed = true;
+        }
+        if (changed || ImGui::IsItemDeactivatedAfterEdit()) {
+            MarkConfigDirty();
+        }
+    } else {
+        if (!m.singleLine) {
+            RenderSliderLabel(label);
+        }
+        ImGui::SetNextItemWidth(m.trackW);
+        changed = ImGui::SliderFloat("##s", v, v_min, v_max, format);
+        if (changed || ImGui::IsItemDeactivatedAfterEdit()) {
+            MarkConfigDirty();
+        }
+        ImGui::SameLine(0.0f, m.spacing);
+        if (ImGui::Button("\xe2\x9f\xb3##r", ImVec2(m.btnSize, m.btnSize))) {
+            *v = default_val;
+            changed = true;
+            MarkConfigDirty();
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Reset: %.2f", default_val);
+        }
+        if (m.singleLine) {
+            ImGui::SameLine(0.0f, m.spacing);
+            ImGui::AlignTextToFramePadding();
+            RenderSliderLabel(label);
+        }
+    }
+
+    ImGui::PopID();
+    return changed;
+}
+
+static inline bool SliderIntSaved(const char* label, int* v, int v_min, int v_max, int default_val = 1) {
+    ImGui::PushID(label);
+    SliderLayoutMetrics m = ComputeSliderLayout(label);
+    bool changed = false;
+
+    if (IsRTL()) {
+        ImGui::SetCursorPosX(m.textX);
+        if (m.singleLine) ImGui::AlignTextToFramePadding();
+        RenderSliderLabel(label);
+
+        if (m.singleLine) {
+            ImGui::SameLine();
+        }
+        ImGui::SetCursorPosX(m.btnX);
+        if (ImGui::Button("\xe2\x9f\xb3##r", ImVec2(m.btnSize, m.btnSize))) {
+            *v = default_val;
+            changed = true;
+            MarkConfigDirty();
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Reset: %d", default_val);
+        }
+
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(m.trackX);
+        ImGui::SetNextItemWidth(m.trackW);
+        if (ImGui::SliderInt("##s", v, v_min, v_max)) {
+            changed = true;
+        }
+        if (changed || ImGui::IsItemDeactivatedAfterEdit()) {
+            MarkConfigDirty();
+        }
+    } else {
+        if (!m.singleLine) {
+            RenderSliderLabel(label);
+        }
+        ImGui::SetNextItemWidth(m.trackW);
+        changed = ImGui::SliderInt("##s", v, v_min, v_max);
+        if (changed || ImGui::IsItemDeactivatedAfterEdit()) {
+            MarkConfigDirty();
+        }
+        ImGui::SameLine(0.0f, m.spacing);
+        if (ImGui::Button("\xe2\x9f\xb3##r", ImVec2(m.btnSize, m.btnSize))) {
+            *v = default_val;
+            changed = true;
+            MarkConfigDirty();
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Reset: %d", default_val);
+        }
+        if (m.singleLine) {
+            ImGui::SameLine(0.0f, m.spacing);
+            ImGui::AlignTextToFramePadding();
+            RenderSliderLabel(label);
+        }
+    }
+
+    ImGui::PopID();
+    return changed;
+}
+
+static inline bool BeginGrid(const char* id, int cols) {
+    return ImGui::BeginTable(id, cols,
+        ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoPadOuterX | ImGuiTableFlags_NoSavedSettings);
+}
+
+static inline void GridCell(int logicalCol, int totalCols) {
+    if (logicalCol == 0) ImGui::TableNextRow();
+    int physCol = IsRTL() ? (totalCols - 1 - logicalCol) : logicalCol;
+    ImGui::TableSetColumnIndex(physCol);
+}
+
+static inline bool DrawLabeledCombo(const char* id, const char* labelKey, int* idx, const char* const items[], int count, float comboW) {
+    float startX = ImGui::GetCursorPosX();
+    float availW = ImGui::GetContentRegionAvail().x;
+    float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    std::string rawLbl = TR_RAW(labelKey);
+    std::string shapedColon = IsRTL() ? ShapeDynamic(rawLbl + ":") : (rawLbl + ":");
+    ImVec2 lblSize = ImGui::CalcTextSize(shapedColon.c_str());
+    bool changed = false;
+
+    if (IsRTL()) {
+        float rightX = startX + availW;
+        float w = (comboW < availW) ? comboW : (availW * 0.5f);
+        float comboX = rightX - w;
+        float textX = comboX - spacing - lblSize.x;
+        if (textX < startX) textX = startX;
+        ImGui::SetCursorPosX(textX);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(shapedColon.c_str());
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(comboX);
+        ImGui::SetNextItemWidth(w);
+        changed = ImGui::Combo(id, idx, items, count);
+    } else {
+        float scale = (g_config.uiScale > 0.5f) ? g_config.uiScale : 1.0f;
+        float comboX = startX + 200.0f * scale;
+        if (comboX < startX + lblSize.x + spacing) comboX = startX + lblSize.x + spacing;
+        if (comboX + comboW > startX + availW) comboX = startX + availW - comboW;
+        if (comboX < startX) comboX = startX;
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(shapedColon.c_str());
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(comboX);
+        ImGui::SetNextItemWidth(comboW);
+        changed = ImGui::Combo(id, idx, items, count);
+    }
+    return changed;
+}
+
+static inline void DrawEconomyResourceGrid(const char* idPrefix) {
+    char id1[48], id2[48];
+    snprintf(id1, sizeof(id1), "%s_1", idPrefix);
+    snprintf(id2, sizeof(id2), "%s_2", idPrefix);
+    if (BeginGrid(id1, 3)) {
+        GridCell(0, 3); if (ImGui::Button(TR("BTN_DROP_10_C"),  ImVec2(-FLT_MIN, 32))) AddCoins(10);
+        GridCell(1, 3); if (ImGui::Button(TR("BTN_DROP_50_C"),  ImVec2(-FLT_MIN, 32))) AddCoins(50);
+        GridCell(2, 3); if (ImGui::Button(TR("BTN_ADD_5_GEMS"), ImVec2(-FLT_MIN, 32))) AddGems(5);
+        ImGui::EndTable();
+    }
+    if (BeginGrid(id2, 3)) {
+        GridCell(0, 3); if (ImGui::Button(TR("BTN_FILL_WALLET"), ImVec2(-FLT_MIN, 32))) FillWallet();
+        GridCell(1, 3); if (ImGui::Button(TR("BTN_CLEAR_BAG"),   ImVec2(-FLT_MIN, 32))) ClearPlayerBag();
+        GridCell(2, 3); if (ImGui::Button(TR("BTN_CLEAR_COINS"), ImVec2(-FLT_MIN, 32))) ClearCoins();
+        ImGui::EndTable();
+    }
+}
+
+// Responsive SameLine that wraps to next line if insufficient horizontal space
+static inline void ResponsiveSameLine(float nextItemWidth) {
+    float avail = ImGui::GetContentRegionAvail().x;
+    if (avail >= nextItemWidth + ImGui::GetStyle().ItemSpacing.x + 4.0f) {
+        ImGui::SameLine();
+    }
+}
+
+static void DrawTabHeadline(const char* title, const char* subtitle) {
+    ImVec2 p0 = ImGui::GetCursorScreenPos();
+    float availW = ImGui::GetContentRegionAvail().x;
+    float lineH = ImGui::GetTextLineHeight();
+    float cardH = std::max(50.0f, lineH * 2.0f + 16.0f);
+    ImVec2 p1 = ImVec2(p0.x + availW, p0.y + cardH);
+
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    // Royal gradient background plate
+    drawList->AddRectFilledMultiColor(
+        p0, p1,
+        IM_COL32(38, 28, 16, 235), // top-left
+        IM_COL32(22, 16, 10, 235), // top-right
+        IM_COL32(18, 14,  8, 245), // bot-right
+        IM_COL32(32, 24, 14, 245)  // bot-left
+    );
+    // Subtle gold border
+    drawList->AddRect(p0, p1, IM_COL32(140, 105, 45, 170), 4.0f, 0, 1.0f);
+    if (IsRTL()) {
+        // Right decorative gold accent bar
+        drawList->AddRectFilled(ImVec2(p1.x - 4.0f, p0.y), p1, IM_COL32(245, 195, 45, 255), 4.0f, ImDrawFlags_RoundCornersRight);
+
+        float titleW = ImGui::CalcTextSize(title).x;
+        float subW = ImGui::CalcTextSize(subtitle).x;
+        float maxTextW = std::max(titleW, subW);
+
+        // Diamond emblem on the left edge if there is room
+        if (availW > 250.0f && (p1.x - 14.0f - maxTextW) > (p0.x + 34.0f)) {
+            float diamondX = p0.x + 20.0f;
+            float diamondY = p0.y + cardH * 0.5f;
+            drawList->AddQuadFilled(
+                ImVec2(diamondX, diamondY - 6.0f),
+                ImVec2(diamondX + 6.0f, diamondY),
+                ImVec2(diamondX, diamondY + 6.0f),
+                ImVec2(diamondX - 6.0f, diamondY),
+                IM_COL32(245, 195, 45, 190)
+            );
+        }
+
+        // Title & Subtitle text right-aligned
+        float titleX = std::max(p0.x + 10.0f, p1.x - 14.0f - titleW);
+        float subX = std::max(p0.x + 10.0f, p1.x - 14.0f - subW);
+        ImGui::SetCursorScreenPos(ImVec2(titleX, p0.y + 6.0f));
+        ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.25f, 1.0f), "%s", title);
+        ImGui::SetCursorScreenPos(ImVec2(subX, p0.y + 6.0f + lineH + 4.0f));
+        ImGui::TextColored(ImVec4(0.72f, 0.65f, 0.52f, 1.0f), "%s", subtitle);
+    } else {
+        // Left decorative gold accent bar
+        drawList->AddRectFilled(p0, ImVec2(p0.x + 4.0f, p1.y), IM_COL32(245, 195, 45, 255), 4.0f, ImDrawFlags_RoundCornersLeft);
+
+        // Diamond emblem on the right edge
+        if (availW > 250.0f) {
+            float diamondX = p1.x - 20.0f;
+            float diamondY = p0.y + cardH * 0.5f;
+            drawList->AddQuadFilled(
+                ImVec2(diamondX, diamondY - 6.0f),
+                ImVec2(diamondX + 6.0f, diamondY),
+                ImVec2(diamondX, diamondY + 6.0f),
+                ImVec2(diamondX - 6.0f, diamondY),
+                IM_COL32(245, 195, 45, 190)
+            );
+        }
+
+        // Title & Subtitle text inside banner
+        ImGui::SetCursorScreenPos(ImVec2(p0.x + 14.0f, p0.y + 6.0f));
+        ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.25f, 1.0f), "%s", title);
+        ImGui::SetCursorScreenPos(ImVec2(p0.x + 14.0f, p0.y + 6.0f + lineH + 4.0f));
+        ImGui::TextColored(ImVec4(0.72f, 0.65f, 0.52f, 1.0f), "%s", subtitle);
+    }
+
+    ImGui::SetCursorScreenPos(ImVec2(p0.x, p1.y + 10.0f));
+}
+
 static void DrawSectionHeader(const char* title) {
     ImGui::Spacing();
-    ImGui::TextColored(ImVec4(0.94f, 0.75f, 0.15f, 1.0f), "[ %s ]", title);
-    ImGui::Separator();
     ImGui::Spacing();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float availW = ImGui::GetContentRegionAvail().x;
+
+    char titleBuf[256];
+    snprintf(titleBuf, sizeof(titleBuf), "◆  %s  ◆", title);
+
+    if (IsRTL()) {
+        float textW = ImGui::CalcTextSize(titleBuf).x;
+        if (availW > textW) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (availW - textW));
+        }
+    }
+    // Title with decorative diamonds
+    ImGui::TextColored(ImVec4(0.96f, 0.78f, 0.22f, 1.0f), "%s", titleBuf);
+
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    float lineY = ImGui::GetCursorScreenPos().y + 2.0f;
+    float goldLen = availW > 160.0f ? 140.0f : (availW * 0.5f);
+
+    if (IsRTL()) {
+        ImVec2 pRight = ImVec2(p.x + availW, lineY);
+        ImVec2 pMid   = ImVec2(p.x + availW - goldLen, lineY);
+        ImVec2 pLeft  = ImVec2(p.x, lineY);
+        drawList->AddLine(pRight, pMid, IM_COL32(245, 195, 45, 230), 2.0f);
+        drawList->AddLine(pMid, pLeft, IM_COL32(90, 70, 45, 110), 1.0f);
+    } else {
+        ImVec2 pLeft = ImVec2(p.x, lineY);
+        ImVec2 pMid   = ImVec2(p.x + goldLen, lineY);
+        ImVec2 pRight = ImVec2(p.x + availW, lineY);
+        drawList->AddLine(pLeft, pMid, IM_COL32(245, 195, 45, 230), 2.0f);
+        drawList->AddLine(pMid, pRight, IM_COL32(90, 70, 45, 110), 1.0f);
+    }
+
+    ImGui::Spacing();
+}
+
+static void DrawUnitButton(const char* labelKey, const char* unitTag, ImVec2 size) {
+    bool avail = IsUnitAvailable(unitTag);
+    if (!avail) ImGui::BeginDisabled(true);
+    if (ImGui::Button(TR(labelKey), size)) {
+        SpawnUnit(unitTag, g_config.spawnUnitCount, g_config.spawnAtCampfire);
+    }
+    if (!avail) {
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", TR("TIP_NOT_AVAIL"));
+        }
+    }
+}
+
+static void DrawHermitButton(const char* labelKey, const char* hermitName, ImVec2 size) {
+    bool avail = IsHermitAvailable(hermitName);
+    if (!avail) ImGui::BeginDisabled(true);
+    if (ImGui::Button(TR(labelKey), size)) {
+        SpawnHermit(hermitName);
+    }
+    if (!avail) {
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", TR("TIP_NOT_AVAIL"));
+        }
+    }
+}
+
+static void DrawMountButton(const char* labelKey, const char* mountName, ImVec2 size) {
+    bool exists = IsMountAlreadySpawned(mountName);
+    if (exists) ImGui::BeginDisabled(true);
+    if (ImGui::Button(TR(labelKey), size)) {
+        SpawnMount(mountName);
+    }
+    if (exists) {
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", TR("TIP_MOUNT_EXISTS"));
+        }
+    }
 }
 
 void RenderModMenu() {
@@ -39,11 +549,19 @@ void RenderModMenu() {
     }
     if (!activeFont) activeFont = g_fontDefault;
 
-    ImGui::PushFont(activeFont);
-
     float scale = (g_config.uiScale < 0.75f || g_config.uiScale > 3.0f) ? 1.0f : g_config.uiScale;
+    float fontScale = (g_config.fontScale < 0.5f || g_config.fontScale > 3.0f) ? 1.0f : g_config.fontScale;
     ImGuiIO& io = ImGui::GetIO();
-    io.FontGlobalScale = scale;
+    // Apply global font scale only when it changes to avoid per-frame ImGui state corruption
+    // that causes "Must call EndChild() and not End()" assertions.
+    static float s_appliedFontGlobalScale = 0.0f;
+    float desiredFontGlobalScale = scale * fontScale;
+    if (desiredFontGlobalScale != s_appliedFontGlobalScale) {
+        io.FontGlobalScale = desiredFontGlobalScale;
+        s_appliedFontGlobalScale = desiredFontGlobalScale;
+    }
+
+    ImGui::PushFont(activeFont);
 
     float baseW = 920.0f * scale;
     float baseH = 680.0f * scale;
@@ -55,20 +573,77 @@ void RenderModMenu() {
     } else {
         ImGui::SetNextWindowSize(ImVec2(baseW, baseH), ImGuiCond_FirstUseEver);
     }
-    ImGui::SetNextWindowSizeConstraints(ImVec2(700.0f * scale, 500.0f * scale), ImVec2(io.DisplaySize.x, io.DisplaySize.y));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(680.0f * scale, 480.0f * scale), ImVec2(io.DisplaySize.x, io.DisplaySize.y));
 
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
     if (ImGui::Begin("Kingdom Enhanced ##MainWindow", nullptr, flags)) {
 
         // ── Window Header ───────────────────────────────────────────────
-        ImGui::TextColored(ImVec4(0.94f, 0.75f, 0.15f, 1.0f), "KINGDOM ENHANCED");
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(0.60f, 0.55f, 0.45f, 1.0f), "v0.1.0-alpha");
+        float hdrMinX = ImGui::GetWindowContentRegionMin().x;
+        float hdrMaxX = ImGui::GetWindowContentRegionMax().x;
+        float winWidth = hdrMaxX - hdrMinX;
+        const char* credits = "by Zaykus  |  Thanks to Abevol";
+        UpdateInfo hdrUpd = GetUpdateInfoCopy();
+        bool showHdrUpd = (hdrUpd.state == UpdateState::UpdateAvailable || hdrUpd.state == UpdateState::InstalledPendingRestart);
+        std::string hdrUpdText = showHdrUpd ? TR_FMT("BTN_HDR_UPDATE_FMT", hdrUpd.latestTag.c_str()) : "";
+        auto DrawHdrUpdPill = [&]() {
+            if (!showHdrUpd) return;
+            ImVec4 bg = (hdrUpd.state == UpdateState::InstalledPendingRestart)
+                        ? ImVec4(0.16f, 0.45f, 0.22f, 0.95f)
+                        : ImVec4(0.55f, 0.40f, 0.12f, 0.95f);
+            ImVec4 bd = (hdrUpd.state == UpdateState::InstalledPendingRestart)
+                        ? ImVec4(0.35f, 0.90f, 0.45f, 1.0f)
+                        : ImVec4(0.98f, 0.82f, 0.28f, 1.0f);
+            ImGui::PushStyleColor(ImGuiCol_Button, bg);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(bg.x + 0.10f, bg.y + 0.10f, bg.z + 0.05f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Border, bd);
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.96f, 0.82f, 1.0f));
+            if (ImGui::SmallButton(hdrUpdText.c_str())) {
+                s_activeTab = TAB_IDX_SETTINGS;
+            }
+            ImGui::PopStyleColor(4);
+        };
 
-        float winWidth = ImGui::GetWindowWidth();
-        if (winWidth > 550.0f * scale) {
-            ImGui::SameLine(winWidth - 250.0f * scale);
-            ImGui::TextColored(ImVec4(0.55f, 0.50f, 0.40f, 1.0f), "by Zaykus  |  Thanks to Abevol");
+        const char* hdrVerStr = KE_DISPLAY_VERSION;
+        if (IsRTL()) {
+            float creditsW = ImGui::CalcTextSize(credits).x;
+            float titleW = ImGui::CalcTextSize("KINGDOM ENHANCED").x;
+            float verW = ImGui::CalcTextSize(hdrVerStr).x;
+            float pillW = showHdrUpd ? (ImGui::CalcTextSize(hdrUpdText.c_str()).x + 24.0f * scale) : 0.0f;
+            float spacing = ImGui::GetStyle().ItemSpacing.x;
+            if (winWidth > (creditsW + titleW + verW + pillW + 48.0f * scale)) {
+                ImGui::SetCursorPosX(hdrMinX);
+                ImGui::TextColored(ImVec4(0.55f, 0.50f, 0.40f, 1.0f), "%s", credits);
+                ImGui::SameLine();
+            }
+            if (showHdrUpd) {
+                DrawHdrUpdPill();
+                ImGui::SameLine();
+            }
+            float rightTitleX = hdrMaxX - verW - spacing - titleW;
+            if (rightTitleX < hdrMinX) rightTitleX = hdrMinX;
+            ImGui::SetCursorPosX(rightTitleX);
+            ImGui::TextColored(ImVec4(0.94f, 0.75f, 0.15f, 1.0f), "KINGDOM ENHANCED");
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(0.60f, 0.55f, 0.45f, 1.0f), "%s", hdrVerStr);
+        } else {
+            float creditsW = ImGui::CalcTextSize(credits).x;
+            float titleW = ImGui::CalcTextSize("KINGDOM ENHANCED").x;
+            float verW = ImGui::CalcTextSize(hdrVerStr).x;
+            float pillW = showHdrUpd ? (ImGui::CalcTextSize(hdrUpdText.c_str()).x + 24.0f * scale) : 0.0f;
+            ImGui::TextColored(ImVec4(0.94f, 0.75f, 0.15f, 1.0f), "KINGDOM ENHANCED");
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(0.60f, 0.55f, 0.45f, 1.0f), "%s", hdrVerStr);
+            if (showHdrUpd) {
+                ImGui::SameLine();
+                DrawHdrUpdPill();
+            }
+
+            if (winWidth > (creditsW + titleW + verW + pillW + 48.0f * scale)) {
+                ImGui::SameLine();
+                ImGui::SetCursorPosX(hdrMaxX - creditsW);
+                ImGui::TextColored(ImVec4(0.55f, 0.50f, 0.40f, 1.0f), "%s", credits);
+            }
         }
         ImGui::Separator();
         ImGui::Spacing();
@@ -76,7 +651,8 @@ void RenderModMenu() {
         // ── Main Body: Left Sidebar + Right Content Area ────────────────
         float sidebarWidth = 150.0f * scale;
 
-        // 1. SIDEBAR
+                // 1. SIDEBAR LAMBDA
+        auto RenderSidebar = [&]() {
         ImGui::BeginChild("MenuSidebar", ImVec2(sidebarWidth, 0), true);
         ImGui::Spacing();
 
@@ -87,23 +663,42 @@ void RenderModMenu() {
             "TAB_LAB",
             "TAB_HARD",
             "TAB_MONITOR",
+#if KE_ENABLE_MUSIC_HUB
+            "TAB_MUSIC",
+#endif
             "TAB_SETTINGS",
             "TAB_LOGS"
         };
 
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < TAB_COUNT; i++) {
             bool isActive = (s_activeTab == i);
             if (isActive) {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.24f, 0.185f, 0.110f, 1.00f));
-                ImGui::PushStyleColor(ImGuiCol_Text,   ImVec4(0.94f, 0.75f, 0.15f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_Button,        ImVec4(0.28f, 0.21f, 0.12f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.32f, 0.24f, 0.14f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive,  ImVec4(0.36f, 0.27f, 0.16f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_Text,          ImVec4(0.98f, 0.82f, 0.25f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_Border,        ImVec4(0.94f, 0.75f, 0.15f, 0.80f));
             } else {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.095f, 0.065f, 0.85f));
-                ImGui::PushStyleColor(ImGuiCol_Text,   ImVec4(0.65f, 0.60f, 0.50f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_Button,        ImVec4(0.12f, 0.095f, 0.065f, 0.85f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.15f, 0.09f, 0.95f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive,  ImVec4(0.24f, 0.18f, 0.11f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_Text,          ImVec4(0.68f, 0.62f, 0.52f, 1.00f));
+                ImGui::PushStyleColor(ImGuiCol_Border,        ImVec4(0.35f, 0.27f, 0.16f, 0.40f));
             }
+
+            ImVec2 btnP0 = ImGui::GetCursorScreenPos();
             if (ImGui::Button(TR(tabKeys[i]), ImVec2(sidebarWidth - 16.0f, 36.0f))) {
                 s_activeTab = i;
             }
-            ImGui::PopStyleColor(2);
+            if (isActive) {
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                if (IsRTL()) {
+                    dl->AddRectFilled(ImVec2(btnP0.x + sidebarWidth - 19.0f, btnP0.y), ImVec2(btnP0.x + sidebarWidth - 16.0f, btnP0.y + 36.0f), IM_COL32(245, 195, 45, 255), 2.0f, ImDrawFlags_RoundCornersRight);
+                } else {
+                    dl->AddRectFilled(btnP0, ImVec2(btnP0.x + 3.0f, btnP0.y + 36.0f), IM_COL32(245, 195, 45, 255), 2.0f, ImDrawFlags_RoundCornersLeft);
+                }
+            }
+            ImGui::PopStyleColor(5);
             ImGui::Spacing();
         }
 
@@ -112,522 +707,1583 @@ void RenderModMenu() {
         if (sideH > 150.0f) {
             ImGui::SetCursorPosY(sideH - 36.0f);
             ImGui::Separator();
-            ImGui::TextColored(ImVec4(0.50f, 0.45f, 0.38f, 1.0f), " F1: Toggle Menu");
+            DrawAlignedText(ImVec4(0.50f, 0.45f, 0.38f, 1.0f), TR("FOOT_F1_TOGGLE"));
         }
         ImGui::EndChild();
 
-        // 2. CONTENT AREA
-        ImGui::SameLine();
-        ImGui::BeginChild("MenuContent", ImVec2(0, 0), true);
+        
+        };
+
+        // 2. CONTENT AREA LAMBDA
+        auto RenderContent = [&](float childW) {
+        ImGui::BeginChild("MenuContent", ImVec2(childW, 0), true);
 
         // ── TAB 0: MAIN ──────────────────────────────────────────────────
         if (s_activeTab == 0) {
-            DrawSectionHeader("QUICK ESSENTIALS");
-            if (ImGui::Button("+10 Coins",   ImVec2(100, 32))) DropCoins(10);
-            ImGui::SameLine();
-            if (ImGui::Button("+50 Coins",   ImVec2(100, 32))) DropCoins(50);
-            ImGui::SameLine();
-            if (ImGui::Button("+5 Gems",     ImVec2(90,  32))) AddGems(5);
-            ImGui::SameLine();
-            if (ImGui::Button("Fill Wallet", ImVec2(120, 32))) FillWallet();
-            ImGui::SameLine();
-            if (ImGui::Button("Clear Coins", ImVec2(110, 32))) ClearCoins();
+            DrawTabHeadline(TR("HL_TAB_MAIN"), TR("SUB_TAB_MAIN"));
 
-            DrawSectionHeader("PLAYER & MOVEMENT");
-            ImGui::Checkbox("God Mode",         &g_config.godMode);
-            ImGui::SameLine(280);
-            ImGui::Checkbox("Infinite Stamina", &g_config.infiniteStamina);
+            DrawSectionHeader(TR("SEC_ESSENTIALS"));
+            DrawEconomyResourceGrid("MainEss");
+
+            DrawSectionHeader(TR("SEC_INVINCIBLE"));
+            if (BeginGrid("MainInv", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_GOD_MODE"), &g_config.godMode)) {
+                    SaveConfig();
+                    ToastToggle("CHK_GOD_MODE", g_config.godMode);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_INF_STAMINA"), &g_config.infiniteStamina)) {
+                    SaveConfig();
+                    ToastToggle("CHK_INF_STAMINA", g_config.infiniteStamina);
+                }
+                ImGui::EndTable();
+            }
+
+            DrawSectionHeader(TR("SEC_MOVEMENT"));
+            SliderFloatSaved(TR("SLD_TRAVEL_SPEED"), &g_config.speedMultiplier, 0.5f, 10.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_GAME_SPEED"), &g_config.gameSpeed, 0.25f, 3.0f, "%.2fx", 1.0f);
+            SliderFloatSaved(TR("SLD_PLAYER_SCALE"), &g_config.playerSize, 0.2f, 3.0f, "%.2fx", 1.0f);
+
+            DrawSectionHeader(TR("SEC_MODULES"));
+            if (BeginGrid("MainMod", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_STAMINA_BAR"), &g_config.enableStaminaBar)) {
+                    SaveConfig();
+                    ToastToggle("CHK_STAMINA_BAR", g_config.enableStaminaBar);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_MINIMAP"), &g_config.enableMinimap)) {
+                    SaveConfig();
+                    ToastToggle("CHK_MINIMAP", g_config.enableMinimap);
+                }
+
+                extern bool g_mapFull;
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_MAP_REVEAL"), &g_mapFull)) {
+                    ToastToggle("CHK_MAP_REVEAL", g_mapFull);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_TOP_BAR_HUD"), &g_config.showTopBarHud)) {
+                    SaveConfig();
+                    ToastToggle("CHK_TOP_BAR_HUD", g_config.showTopBarHud);
+                }
+                ImGui::EndTable();
+            }
 
             ImGui::Spacing();
-            ImGui::SliderFloat("Travel Speed Multiplier", &g_config.speedMultiplier, 0.5f, 10.0f, "%.1fx");
-            ImGui::SliderFloat("Player Visual Size",      &g_config.playerSize,      0.2f,  3.0f, "%.2fx");
-
-            DrawSectionHeader("INTERFACE MODULES");
-            ImGui::Checkbox("Stamina Bar (N)",  &g_config.enableStaminaBar);
-            ImGui::SameLine(200);
-            ImGui::Checkbox("Minimap (M)",      &g_config.enableMinimap);
-            ImGui::SameLine(350);
-            ImGui::Checkbox("Monitor HUD (F4)", &g_monitorHudVisible);
-
-            extern bool g_mapFull;
-            ImGui::Checkbox("Minimap Reveal All (Ctrl+F)", &g_mapFull);
-
-            ImGui::Spacing();
-            char stamStyleBuf[64];
-            sprintf(stamStyleBuf, "Energy Bar Style: [%s]", GetStaminaStyleName());
-            if (ImGui::Button(stamStyleBuf, ImVec2(240, 30))) {
-                CycleStaminaBarStyle();
-            }
-            ImGui::SameLine();
-            char stamPosBuf[64];
-            sprintf(stamPosBuf, "Energy Bar Pos: [%s]", GetStaminaPositionName());
-            if (ImGui::Button(stamPosBuf, ImVec2(240, 30))) {
-                CycleStaminaBarPosition();
+            std::string stamStyleStr = TR_FMT("LBL_STAM_STYLE", GetStaminaStyleRawName());
+            std::string stamPosStr = TR_FMT("LBL_STAM_POS", GetStaminaPositionRawName());
+            if (BeginGrid("MainStam", 2)) {
+                GridCell(0, 2);
+                if (ImGui::Button(stamStyleStr.c_str(), ImVec2(-FLT_MIN, 30))) {
+                    CycleStaminaBarStyle();
+                }
+                GridCell(1, 2);
+                if (ImGui::Button(stamPosStr.c_str(), ImVec2(-FLT_MIN, 30))) {
+                    CycleStaminaBarPosition();
+                }
+                ImGui::EndTable();
             }
 
-            char monStyleBuf[64];
-            sprintf(monStyleBuf, "Monitor Style: [%s]", GetMonitorStyleName());
-            if (ImGui::Button(monStyleBuf, ImVec2(240, 30))) {
-                CycleMonitorStyle();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(g_monitorHudVisible ? "Hide Monitor HUD (F4)" : "Show Monitor HUD (F4)", ImVec2(240, 30))) {
-                g_monitorHudVisible = !g_monitorHudVisible;
-            }
-
-            DrawSectionHeader("DISPLAY & 4K RESOLUTION SCALING");
-            ImGui::Text("Adjust Menu & Font Size for 4K / High-DPI monitors:");
-            if (ImGui::SliderFloat("Menu Scale", &g_config.uiScale, 1.0f, 2.5f, "%.2fx")) {
-                SaveConfig();
-            }
-            if (ImGui::Button("1080p (1.0x)")) {
-                g_config.uiScale = 1.0f;
-                SaveConfig();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("1440p (1.3x)")) {
-                g_config.uiScale = 1.3f;
-                SaveConfig();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("4K (1.8x)")) {
-                g_config.uiScale = 1.8f;
-                SaveConfig();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("4K Large (2.2x)")) {
-                g_config.uiScale = 2.2f;
-                SaveConfig();
+            DrawSectionHeader(TR("SEC_DISPLAY"));
+            DrawAlignedTextPlain(TR("TXT_DISPLAY_HINT"));
+            SliderFloatSaved(TR("SLD_UI_SCALE"), &g_config.uiScale, 1.0f, 2.5f, "%.2fx", 1.0f);
+            SliderFloatSaved(TR("SLD_FONT_SCALE"), &g_config.fontScale, 0.75f, 2.0f, "%.2fx", 1.0f);
+            if (BeginGrid("MainPresets", 4)) {
+                GridCell(0, 4); if (ImGui::Button("1080p (1.0x)",    ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.0f; SaveConfig(); }
+                GridCell(1, 4); if (ImGui::Button("1440p (1.3x)",    ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.3f; SaveConfig(); }
+                GridCell(2, 4); if (ImGui::Button("4K (1.8x)",       ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.8f; SaveConfig(); }
+                GridCell(3, 4); if (ImGui::Button("4K Large (2.2x)", ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 2.2f; SaveConfig(); }
+                ImGui::EndTable();
             }
         }
 
         // ── TAB 1: CHEATS ────────────────────────────────────────────────
         else if (s_activeTab == 1) {
-            DrawSectionHeader("INVINCIBILITY & STATUS");
-            if (ImGui::Checkbox("God Mode", &g_config.godMode)) {
-                LogAction("Cheat", LogType::Action, "God Mode toggled %s", g_config.godMode ? "ON" : "OFF");
-            }
-            ImGui::SameLine(220);
-            if (ImGui::Checkbox("Infinite Stamina", &g_config.infiniteStamina)) {
-                LogAction("Cheat", LogType::Action, "Infinite Stamina toggled %s", g_config.infiniteStamina ? "ON" : "OFF");
-            }
-            ImGui::SameLine(420);
-            if (ImGui::Checkbox("No Tool Cooldowns", &g_config.noToolCooldowns)) {
-                LogAction("Cheat", LogType::Action, "No Tool Cooldowns %s", g_config.noToolCooldowns ? "ON" : "OFF");
+            DrawTabHeadline(TR("HL_TAB_CHEATS"), TR("SUB_TAB_CHEATS"));
+
+            DrawSectionHeader(TR("SEC_INVINCIBLE"));
+            if (BeginGrid("CheatInv", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_INVINCIBLE_ARMY"), &g_config.invincibleArmy)) {
+                    LogAction("Cheat", LogType::Action, "Invincible Army toggled %s", g_config.invincibleArmy ? "ON" : "OFF");
+                    ToastToggle("CHK_INVINCIBLE_ARMY", g_config.invincibleArmy);
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_INF_STAMINA"), &g_config.infiniteStamina)) {
+                    LogAction("Cheat", LogType::Action, "Infinite Stamina toggled %s", g_config.infiniteStamina ? "ON" : "OFF");
+                    ToastToggle("CHK_INF_STAMINA", g_config.infiniteStamina);
+                    SaveConfig();
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_NO_TOOL_CD"), &g_config.noToolCooldowns)) {
+                    LogAction("Cheat", LogType::Action, "No Tool Cooldowns %s", g_config.noToolCooldowns ? "ON" : "OFF");
+                    ToastToggle("CHK_NO_TOOL_CD", g_config.noToolCooldowns);
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_MOUNT_NO_CD"), &g_config.mountNoCooldown)) {
+                    LogAction("Cheat", LogType::Action, "Mount Ability No Cooldown %s", g_config.mountNoCooldown ? "ON" : "OFF");
+                    ToastToggle("CHK_MOUNT_NO_CD", g_config.mountNoCooldown);
+                    SaveConfig();
+                }
+                ImGui::EndTable();
             }
 
-            DrawSectionHeader("MOVEMENT & SCALING");
-            if (ImGui::SliderFloat("Travel Speed", &g_config.speedMultiplier, 0.5f, 10.0f, "%.1fx")) {
-                LogAction("Cheat", LogType::Action, "Travel speed set to %.1fx", g_config.speedMultiplier);
-            }
-            if (ImGui::SliderFloat("Player Scale", &g_config.playerSize, 0.2f, 3.0f, "%.2fx")) {
-                LogAction("Cheat", LogType::Action, "Player visual scale set to %.2fx", g_config.playerSize);
+            DrawSectionHeader(TR("SEC_DIVINE_WEAPONS"));
+            DrawAlignedText(ImVec4(0.85f, 0.75f, 0.50f, 1.0f), TR("TXT_WEAPONS_HINT"));
+
+            int curWeapon = GetCurrentSpecialWeapon();
+            int activeBiome = GetActiveBiomeIndex(); // 3/4=Norse Lands, 5=Call of Olympus, 6=Pharaoh Lands
+            float contentW = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
+            float wBtnW = (contentW - 24.0f) / 3.0f;
+            if (wBtnW < 140.0f) wBtnW = 140.0f;
+
+            auto WeaponButton = [&](const char* label, int wType) {
+                bool isSelected = (curWeapon == wType);
+                bool isNorse = (wType >= 1 && wType <= 4);
+                bool isOlympus = (wType >= 5 && wType <= 8);
+                bool isEgypt = (wType >= 9 && wType <= 12);
+                bool isAvailable = (wType == 0) ||
+                                   (isNorse && (activeBiome == 3 || activeBiome == 4)) ||
+                                   (isOlympus && activeBiome == 5) ||
+                                   (isEgypt && activeBiome == 6);
+
+                if (!isAvailable) {
+                    ImGui::BeginDisabled(true);
+                }
+
+                if (isSelected) {
+                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.60f, 0.45f, 0.15f, 0.95f));
+                    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.85f, 0.35f, 1.0f));
+                }
+                if (ImGui::Button(label, ImVec2(wBtnW, 32))) {
+                    EquipSpecialWeapon(wType);
+                }
+                if (isSelected) {
+                    ImGui::PopStyleColor(2);
+                }
+
+                if (!isAvailable) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        const char* dlcName = isNorse ? "Norse Lands" : (isOlympus ? "Call of Olympus" : "Pharaoh Lands");
+                        ImGui::SetTooltip("%s (%s)", TR("TIP_NOT_AVAIL"), dlcName);
+                    }
+                }
+            };
+
+            // Row 1: Olympus artifacts
+            WeaponButton(TR("WEAPON_ARTEMIS"), 7);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_HEPHAESTUS"), 5);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_MEDUSA"), 8);
+
+            // Row 2: Hermes & Norse artifacts
+            WeaponButton(TR("WEAPON_HERMES"), 6);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_THOR"), 1);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_HEL"), 2);
+
+            // Row 3: Norse & Pharaoh artifacts
+            WeaponButton(TR("WEAPON_HEIMDALL"), 3);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_LOKI"), 4);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_RA"), 9);
+
+            // Row 4: Pharaoh Lands artifacts
+            WeaponButton(TR("WEAPON_BOOK_DEAD"), 10);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_ANUBIS"), 11);
+            ImGui::SameLine();
+            WeaponButton(TR("WEAPON_KHONSU"), 12);
+
+            // Row 5: Unequip
+            WeaponButton(TR("WEAPON_UNEQUIP"), 0);
+
+            ImGui::Spacing();
+            if (curWeapon > 0) {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.55f, 0.30f, 0.95f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.25f, 0.65f, 0.35f, 1.0f));
+                if (ImGui::Button(TR("BTN_TRIGGER_SPECIAL_WEAPON"), ImVec2(-1, 34))) {
+                    QueueAction([]() { TriggerSpecialWeapon(); });
+                }
+                ImGui::PopStyleColor(2);
             }
 
-            DrawSectionHeader("ARTEMIS BOW");
-            if (ImGui::Button("Launch Catapult Boulder (Space)", ImVec2(260, 32))) LaunchBoulder();
-            ImGui::SliderInt  ("Artemis Arrow Count",  &g_config.artemisArrowCount, 1, 50);
-            ImGui::SliderFloat("Artemis Arrow Range",  &g_config.artemisRange,     0.5f, 5.0f, "%.1fx");
-            ImGui::SliderFloat("Artemis Arrow Damage", &g_config.artemisDamage,    0.5f, 5.0f, "%.1fx");
-
-            DrawSectionHeader("ECONOMY");
-            if (ImGui::Button("+10 Coins",   ImVec2(100, 32))) DropCoins(10);
-            ImGui::SameLine();
-            if (ImGui::Button("+50 Coins",   ImVec2(100, 32))) DropCoins(50);
-            ImGui::SameLine();
-            if (ImGui::Button("+5 Gems",     ImVec2(90,  32))) AddGems(5);
-            ImGui::SameLine();
-            if (ImGui::Button("Fill Wallet", ImVec2(120, 32))) FillWallet();
-            ImGui::SameLine();
-            if (ImGui::Button("Clear Coins", ImVec2(110, 32))) ClearCoins();
-
-            if (ImGui::SliderFloat("Coin Income Multiplier", &g_config.coinIncomeMult, 0.5f, 4.0f, "%.2fx")) {
-                LogAction("Cheat", LogType::Action, "Coin income multiplier set to %.2fx", g_config.coinIncomeMult);
-            }
-            if (ImGui::SliderFloat("Bag Drop Rate", &g_config.bagDropMult, 0.5f, 4.0f, "%.2fx")) {
-                LogAction("Cheat", LogType::Action, "Bag drop multiplier set to %.2fx", g_config.bagDropMult);
+            ImGui::Spacing();
+            DrawAlignedText(ImVec4(0.70f, 0.80f, 0.95f, 1.0f), TR("SEC_ARTEMIS"));
+            int prevArtemisCount = g_config.artemisArrowCount;
+            float prevArtemisRange = g_config.artemisRange;
+            float prevArtemisDmg = g_config.artemisDamage;
+            SliderIntSaved  (TR("SLD_ARTEMIS_COUNT"), &g_config.artemisArrowCount, 1, 50, 10);
+            SliderFloatSaved(TR("SLD_ARTEMIS_RANGE"), &g_config.artemisRange,     0.5f, 5.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_ARTEMIS_DMG"),   &g_config.artemisDamage,    0.5f, 5.0f, "%.1fx", 1.0f);
+            if (g_config.artemisArrowCount != prevArtemisCount || g_config.artemisRange != prevArtemisRange || g_config.artemisDamage != prevArtemisDmg) {
+                ReapplySpecialWeaponSettings();
             }
 
-            DrawSectionHeader("MILITARY");
-            if (ImGui::Button("Kill All Enemies",    ImVec2(170, 32))) KillAllEnemies();
-            ImGui::SameLine();
-            if (ImGui::Button("Destroy Portals",     ImVec2(160, 32))) DestroyAllPortals();
-            ImGui::SameLine();
-            if (ImGui::Button("Recruit Vagrants",    ImVec2(160, 32))) RecruitAllVagrants();
-            ImGui::SameLine();
-            if (ImGui::Button("Max Army",            ImVec2(120, 32))) MaxArmy();
+            ImGui::Spacing();
+            DrawAlignedText(ImVec4(0.95f, 0.80f, 0.30f, 1.0f), TR("SEC_THOR"));
+            int prevThorStrikes = g_config.thorStrikes;
+            float prevThorRange = g_config.thorRange;
+            float prevThorDmg = g_config.thorDamage;
+            float prevThorCooldown = g_config.thorCooldown;
+            SliderIntSaved  (TR("SLD_THOR_STRIKES"),  &g_config.thorStrikes,  1, 50, 5);
+            SliderFloatSaved(TR("SLD_THOR_RANGE"),    &g_config.thorRange,    0.5f, 5.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_THOR_DMG"),      &g_config.thorDamage,   0.5f, 5.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_THOR_COOLDOWN"), &g_config.thorCooldown, 0.1f, 1.0f, "%.2fx", 1.0f);
+            if (g_config.thorStrikes != prevThorStrikes || g_config.thorRange != prevThorRange || 
+                g_config.thorDamage != prevThorDmg || g_config.thorCooldown != prevThorCooldown) {
+                RefreshThorSettings();
+            }
 
-            if (ImGui::Button("Drop Archer Bow",     ImVec2(160, 32))) DropTool("Archer");
-            ImGui::SameLine();
-            if (ImGui::Button("Drop Builder Hammer", ImVec2(180, 32))) DropTool("Builder");
+            DrawSectionHeader(TR("SEC_ECONOMY"));
+            DrawEconomyResourceGrid("CheatEss");
 
-            DrawSectionHeader("CONSTRUCTION & BUILDERS");
-            if (ImGui::Checkbox("Instant Construction", &g_config.hyperBuilders)) {
-                LogAction("Cheat", LogType::Action, "Instant Construction %s", g_config.hyperBuilders ? "ON" : "OFF");
+            if (BeginGrid("CheatBag", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_BIG_BAG"), &g_config.bigBag)) {
+                    SaveConfig();
+                    ToastToggle("CHK_BIG_BAG", g_config.bigBag);
+                    QueueAction([]() { RefreshWalletCapacity(); });
+                }
+                GridCell(1, 2);
+                if (g_config.bigBag) {
+                    const char* capItems[] = { "100", "250", "500", "1000" };
+                    int currentIdx = 0;
+                    if (g_config.bigBagCapacity == 250) currentIdx = 1;
+                    else if (g_config.bigBagCapacity == 500) currentIdx = 2;
+                    else if (g_config.bigBagCapacity == 1000) currentIdx = 3;
+                    if (DrawLabeledCombo("##BagCap", "LBL_BAG_CAPACITY", &currentIdx, capItems, 4, 110.0f * scale)) {
+                        int caps[] = { 100, 250, 500, 1000 };
+                        g_config.bigBagCapacity = caps[currentIdx];
+                        SaveConfig();
+                        QueueAction([]() { RefreshWalletCapacity(); });
+                    }
+                }
+                ImGui::EndTable();
             }
-            ImGui::SameLine(240);
-            if (ImGui::Checkbox("Expand Vagrant Camps", &g_config.largerCamps)) {
-                LogAction("Cheat", LogType::Action, "Expand Vagrant Camps %s", g_config.largerCamps ? "ON" : "OFF");
+            ImGui::Spacing();
+            SliderFloatSaved(TR("SLD_COIN_INCOME"), &g_config.coinIncomeMult, 0.5f, 4.0f, "%.2fx", 1.0f);
+            SliderFloatSaved(TR("SLD_BAG_DROP"),    &g_config.bagDropMult, 0.5f, 4.0f, "%.2fx", 1.0f);
+
+            DrawSectionHeader(TR("SEC_BANKER_VAULT"));
+            // Query bank state directly (not from snapshot) to avoid 250ms staleness lag
+            // that made the bank always show as locked right after castle upgrade.
+            bool bankUnlocked = IsBankUnlocked();
+            MonitorSnapshot snap = GetMonitorSnapshotCopy();
+            if (!bankUnlocked) {
+                DrawAlignedText(ImVec4(0.85f, 0.45f, 0.45f, 1.0f), TR("LBL_BANK_LOCKED"));
+            } else {
+                std::string bankStr = TR_FMT("LBL_BANK_COINS_FMT", TR_RAW("LBL_BANK_BALANCE"), snap.bankCoins);
+                DrawAlignedText(ImVec4(0.95f, 0.80f, 0.35f, 1.0f), bankStr.c_str());
             }
-            if (ImGui::SliderFloat("Builder Movement Speed", &g_config.builderSpeedMult, 0.1f, 10.0f, "%.1fx")) {
-                LogAction("Cheat", LogType::Action, "Builder Speed Multiplier set to %.1fx", g_config.builderSpeedMult);
+            ImGui::Spacing();
+            if (!bankUnlocked) ImGui::BeginDisabled();
+            if (BeginGrid("BankBtns", 3)) {
+                GridCell(0, 3); if (ImGui::Button(TR("BTN_BANK_DEPOSIT"),  ImVec2(-FLT_MIN, 32))) DepositToBankVault(10);
+                GridCell(1, 3); if (ImGui::Button(TR("BTN_BANK_WITHDRAW"), ImVec2(-FLT_MIN, 32))) WithdrawFromBankVault(10);
+                GridCell(2, 3); if (ImGui::Button(TR("BTN_SWEEP_COINS"),   ImVec2(-FLT_MIN, 32))) SweepGroundCoinsToBank(false);
+                ImGui::EndTable();
             }
-            if (ImGui::SliderFloat("Builder Work Efficiency", &g_config.builderEfficiency, 0.01f, 3.0f, "%.2fx")) {
-                LogAction("Cheat", LogType::Action, "Builder Efficiency set to %.2fx", g_config.builderEfficiency);
+
+            if (BeginGrid("BankChks", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_BANK_OVERFLOW"), &g_config.autoBankOverflow)) {
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_BANK_OVERFLOW", g_config.autoBankOverflow);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_SWEEP_COINS"), &g_config.autoSweepCoinsToBank)) {
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_SWEEP_COINS", g_config.autoSweepCoinsToBank);
+                }
+                ImGui::EndTable();
+            }
+            if (!bankUnlocked) ImGui::EndDisabled();
+
+            DrawSectionHeader(TR("SEC_MILITARY"));
+            if (BeginGrid("MilBtns", 4)) {
+                GridCell(0, 4); if (ImGui::Button(TR("BTN_KILL_ENEMIES"),     ImVec2(-FLT_MIN, 32))) KillAllEnemies();
+                GridCell(1, 4); if (ImGui::Button(TR("BTN_DESTROY_PORTALS"),  ImVec2(-FLT_MIN, 32))) DestroyAllPortals();
+                GridCell(2, 4); if (ImGui::Button(TR("BTN_RECRUIT_VAGRANTS"), ImVec2(-FLT_MIN, 32))) RecruitAllVagrants();
+                GridCell(3, 4); if (ImGui::Button(TR("BTN_MAX_ARMY"),         ImVec2(-FLT_MIN, 32))) MaxArmy();
+                ImGui::EndTable();
+            }
+
+            activeBiome = GetActiveBiomeIndex(); // 0=Medieval, 1=Shogun, 2=Deadlands, 3/4=Norse, 5=Olympus, 6=Pharaoh Lands
+            bool shieldValid  = (activeBiome == 3 || activeBiome == 4);
+            bool pikeValid    = (activeBiome == 0 || activeBiome == 5);
+            bool katanaValid  = (activeBiome == 1);
+            bool javelinValid = (activeBiome == 6);
+            bool papyrusValid = (activeBiome == 6);
+
+            if (BeginGrid("ToolBtns1", 3)) {
+                GridCell(0, 3); if (ImGui::Button(TR("BTN_DROP_BOW"),    ImVec2(-FLT_MIN, 32))) DropTool("Archer");
+                GridCell(1, 3); if (ImGui::Button(TR("BTN_DROP_HAMMER"), ImVec2(-FLT_MIN, 32))) DropTool("Builder");
+                GridCell(2, 3); if (ImGui::Button(TR("BTN_DROP_SCYTHE"), ImVec2(-FLT_MIN, 32))) DropTool("Farmer");
+                ImGui::EndTable();
+            }
+            if (BeginGrid("ToolBtns2", 3)) {
+                GridCell(0, 3);
+                if (!shieldValid) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_DROP_SHIELD"), ImVec2(-FLT_MIN, 32))) DropShield();
+                if (!shieldValid) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip("%s (Norse Lands)", TR("TIP_NOT_AVAIL"));
+                    }
+                }
+                GridCell(1, 3);
+                if (!pikeValid) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_DROP_PIKE"), ImVec2(-FLT_MIN, 32))) DropTool("Pike");
+                if (!pikeValid) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip("%s (Medieval / Olympus)", TR("TIP_NOT_AVAIL"));
+                    }
+                }
+                GridCell(2, 3);
+                if (!katanaValid) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_DROP_KATANA"), ImVec2(-FLT_MIN, 32))) DropTool("Katana");
+                if (!katanaValid) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip("%s (Shogun)", TR("TIP_NOT_AVAIL"));
+                    }
+                }
+                ImGui::EndTable();
+            }
+            if (BeginGrid("ToolBtns3", 2)) {
+                GridCell(0, 2);
+                if (!javelinValid) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_DROP_JAVELIN"), ImVec2(-FLT_MIN, 32))) DropTool("Javelin");
+                if (!javelinValid) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip("%s (Pharaoh Lands)", TR("TIP_NOT_AVAIL"));
+                    }
+                }
+                GridCell(1, 2);
+                if (!papyrusValid) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_DROP_PAPYRUS"), ImVec2(-FLT_MIN, 32))) DropTool("Papyrus");
+                if (!papyrusValid) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip("%s (Pharaoh Lands)", TR("TIP_NOT_AVAIL"));
+                    }
+                }
+                ImGui::EndTable();
+            }
+
+            DrawSectionHeader(TR("SEC_SQUAD_RALLY"));
+            if (BeginGrid("SquadBtns", 2)) {
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_SQUAD_L2R"), ImVec2(-FLT_MIN, 32))) TransferKnightSquad(-1, 1);
+                GridCell(1, 2); if (ImGui::Button(TR("BTN_SQUAD_R2L"), ImVec2(-FLT_MIN, 32))) TransferKnightSquad(1, -1);
+                ImGui::EndTable();
+            }
+
+            DrawSectionHeader(TR("SEC_BUILDERS"));
+            if (BeginGrid("BuilderChks", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_INSTANT_BUILD"), &g_config.instantBuild)) {
+                    SaveConfig();
+                    ToastToggle("CHK_INSTANT_BUILD", g_config.instantBuild);
+                    QueueAction([]() { UpdateInstantBuild(); });
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_HYPER_BUILDERS"), &g_config.hyperBuilders)) {
+                    SaveConfig();
+                    ToastToggle("CHK_HYPER_BUILDERS", g_config.hyperBuilders);
+                    QueueAction([]() { UpdateBuilderBuffs(); });
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_LARGE_CAMPS"), &g_config.largerCamps)) {
+                    SaveConfig();
+                    ToastToggle("CHK_LARGE_CAMPS", g_config.largerCamps);
+                }
+                ImGui::EndTable();
+            }
+
+            if (g_config.instantBuild) {
+                ImGui::BeginDisabled(true);
+            }
+            if (SliderFloatSaved(TR("SLD_BUILDER_SPEED"), &g_config.builderSpeedMult, 0.5f, 10.0f, "%.1fx", 1.0f)) {
+                QueueAction([]() { UpdateBuilderBuffs(); });
+            }
+            if (SliderFloatSaved(TR("SLD_BUILDER_EFF"), &g_config.builderEfficiency, 0.5f, 10.0f, "%.1fx", 1.0f)) {
+                QueueAction([]() { UpdateBuilderBuffs(); });
+            }
+            if (g_config.instantBuild) {
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                    ImGui::SetTooltip("%s", TR("TIP_BUILD_SPEED_LOCKED"));
+                }
             }
         }
 
         // ── TAB 2: SPAWNER ───────────────────────────────────────────────
         else if (s_activeTab == 2) {
-            DrawSectionHeader("SPAWNER CONTROLLER");
-            if (ImGui::SliderInt("Spawn Amount (1 - 50)", &g_config.spawnUnitCount, 1, 50)) {
-                LogAction("Spawner", LogType::Info, "Spawn count set to %d", g_config.spawnUnitCount);
+            DrawTabHeadline(TR("HL_TAB_SPAWNER"), TR("SUB_TAB_SPAWNER"));
+
+            DrawSectionHeader(TR("SEC_SPAWN_PARAMS"));
+            SliderIntSaved(TR("SLD_SPAWN_AMOUNT"), &g_config.spawnUnitCount, 1, 50);
+
+            DrawAlignedTextPlain(TR("TXT_SPAWN_LOC"));
+            if (BeginGrid("SpawnLoc", 2)) {
+                GridCell(0, 2);
+                if (RadioButtonSavedBool(TR("OPT_CAMPFIRE"), g_config.spawnAtCampfire)) {
+                    g_config.spawnAtCampfire = true;
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (RadioButtonSavedBool(TR("OPT_MONARCH"), !g_config.spawnAtCampfire)) {
+                    g_config.spawnAtCampfire = false;
+                    SaveConfig();
+                }
+                ImGui::EndTable();
             }
 
-            ImGui::Text("Spawn Location:");
-            ImGui::SameLine();
-            if (ImGui::RadioButton("Campfire Center", g_config.spawnAtCampfire)) {
-                g_config.spawnAtCampfire = true;
-                LogAction("Spawner", LogType::Info, "Spawn location set to Campfire Center");
+            DrawSectionHeader(TR("SEC_SPAWN_CIT"));
+            float contentW = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
+            float uBtnW = (contentW - 32.0f) / 4.0f;
+            if (uBtnW < 120.0f) uBtnW = 120.0f;
+
+            DrawUnitButton("UNIT_PEASANT", "Peasant",   ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_BEGGAR",  "Beggar",    ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_ARCHER",  "Archer",    ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_BUILDER", "Worker",    ImVec2(uBtnW, 32));
+
+            DrawUnitButton("UNIT_FARMER",  "Farmer",    ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_PIKEMAN", "Pikeman",   ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_KNIGHT",  "Knight",    ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_NORSE",   "Berserker", ImVec2(uBtnW, 32));
+
+            DrawUnitButton("UNIT_SHOGUN",  "Ninja",          ImVec2(uBtnW, 32));
+            ResponsiveSameLine(uBtnW);
+            DrawUnitButton("UNIT_JAVELIN", "JavelinThrower", ImVec2(uBtnW, 32));
+
+            DrawSectionHeader(TR("SEC_SPAWN_HERM"));
+            float hBtnW = (contentW - 32.0f) / 4.0f;
+            if (hBtnW < 130.0f) hBtnW = 130.0f;
+
+            DrawHermitButton("HERMIT_BAKER",      "Baker",      ImVec2(hBtnW, 32));
+            ResponsiveSameLine(hBtnW);
+            DrawHermitButton("HERMIT_BALLISTA",   "Ballista",   ImVec2(hBtnW, 32));
+            ResponsiveSameLine(hBtnW);
+            DrawHermitButton("HERMIT_STABLE",     "Stable",     ImVec2(hBtnW, 32));
+            ResponsiveSameLine(hBtnW);
+            DrawHermitButton("HERMIT_HORN",       "Horn",       ImVec2(hBtnW, 32));
+
+            DrawHermitButton("HERMIT_FIRE",       "Fire",       ImVec2(hBtnW, 32));
+            ResponsiveSameLine(hBtnW);
+            DrawHermitButton("HERMIT_WARRIOR",    "Warrior",    ImVec2(hBtnW, 32));
+            ResponsiveSameLine(hBtnW);
+            DrawHermitButton("HERMIT_PERSEPHONE", "Persephone", ImVec2(hBtnW, 32));
+            ResponsiveSameLine(hBtnW);
+            DrawHermitButton("HERMIT_DEMOLISHER", "Demolisher", ImVec2(hBtnW, 32));
+
+            DrawSectionHeader(TR("SEC_SPAWN_ANIMALS"));
+            float aBtnW = (contentW - 32.0f) / 4.0f;
+            if (aBtnW < 125.0f) aBtnW = 125.0f;
+
+            if (ImGui::Button(TR("ANIMAL_DEER"),   ImVec2(aBtnW, 32))) SpawnAnimal("Deer", g_config.spawnUnitCount);
+            ResponsiveSameLine(aBtnW);
+            if (ImGui::Button(TR("ANIMAL_RABBIT"), ImVec2(aBtnW, 32))) SpawnAnimal("Rabbit", g_config.spawnUnitCount);
+            ResponsiveSameLine(aBtnW);
+            if (ImGui::Button(TR("ANIMAL_BOAR"),   ImVec2(aBtnW, 32))) SpawnAnimal("Boar", g_config.spawnUnitCount);
+            ResponsiveSameLine(aBtnW);
+            if (ImGui::Button(TR("ANIMAL_PIGLET"), ImVec2(aBtnW, 32))) SpawnAnimal("Piglet", g_config.spawnUnitCount);
+
+            DrawSectionHeader(TR("SEC_SPAWN_MOUNTS"));
+            float mBtnW = (contentW - 32.0f) / 4.0f;
+            if (mBtnW < 125.0f) mBtnW = 125.0f;
+
+            DrawMountButton("MOUNT_DEFAULT_HORSE", "Default Horse",     ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_FAST_HORSE",    "Swift Horse",       ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_STAMINA_HORSE", "Stamina Horse",     ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_BURST_HORSE",   "Burst Horse",       ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_WARHORSE",      "Warhorse",          ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_GRIFFIN",       "Griffin",           ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_STAG",          "Great Stag",        ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_BEAR",          "Great Bear",        ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_LIZARD",        "Lizard",            ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_UNICORN",       "Unicorn",           ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_UNDEAD",        "Undead Steed",      ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_WOLF",          "Dire Wolf",         ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_SLEIPNIR",      "Sleipnir",          ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_KELPIE",        "Kelpie",            ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_BOAR",          "Golden Boar",       ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_DAYNIGHT",      "Day & Night Horse", ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_CATCART",       "Cat Cart",          ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_BEETLE",        "Stag Beetle",       ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_PEGASUS",       "Pegasus",           ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_CERBERUS",      "Cerberus",          ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_CHIMERA",       "Chimera",           ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_DONKEY",        "Donkey",            ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_HIPPOCAMPUS",   "Hippocampus",       ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_HOUND",         "Molossian Hound",   ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_SPIDER",        "Spider",            ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_GAMIGIN",       "Gamigin",           ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_RAINBOW",       "Rainbow Pony",      ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_GOLEM",         "Golem",             ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_REINDEER",      "Reindeer",          ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_CHARIOT",       "Sun Chariot",       ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_CAMEL",         "Camel",             ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_CROCODILE",     "Crocodile",         ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_BLACK_CAT",     "Black Cat",         ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_SCARAB",        "Scarab",            ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_SCORPION",      "Scorpion",          ImVec2(mBtnW, 32));
+            ResponsiveSameLine(mBtnW);
+            DrawMountButton("MOUNT_EGYPT_CHARIOT", "Egypt Chariot",     ImVec2(mBtnW, 32));
+
+            DrawMountButton("MOUNT_SKELETON_HORSE","Skeleton Horse",    ImVec2(mBtnW, 32));
+
+            DrawSectionHeader(TR("SEC_SPAWN_GREED"));
+            float gBtnW = (contentW - 32.0f) / 4.0f;
+            if (gBtnW < 125.0f) gBtnW = 125.0f;
+
+            if (ImGui::Button(TR("GREED_GREEDLING"), ImVec2(gBtnW, 32))) SpawnEnemyType(0, g_config.spawnUnitCount);
+            ResponsiveSameLine(gBtnW);
+            if (ImGui::Button(TR("GREED_FLYER"),     ImVec2(gBtnW, 32))) SpawnEnemyType(4, g_config.spawnUnitCount);
+            ResponsiveSameLine(gBtnW);
+            if (ImGui::Button(TR("GREED_STEALER"),   ImVec2(gBtnW, 32))) SpawnEnemyType(7, g_config.spawnUnitCount);
+            ResponsiveSameLine(gBtnW);
+            if (ImGui::Button(TR("GREED_BREEDER"),   ImVec2(gBtnW, 32))) SpawnEnemyType(5, g_config.spawnUnitCount);
+
+            if (ImGui::Button(TR("GREED_CRUSHER"),   ImVec2(gBtnW, 32))) SpawnEnemyType(10, g_config.spawnUnitCount);
+            ResponsiveSameLine(gBtnW);
+            if (ImGui::Button(TR("GREED_KNIGHT"),    ImVec2(gBtnW, 32))) SpawnEnemyType(11, g_config.spawnUnitCount);
+            ResponsiveSameLine(gBtnW);
+            if (ImGui::Button(TR("GREED_ARCHER"),    ImVec2(gBtnW, 32))) SpawnEnemyType(12, g_config.spawnUnitCount);
+            ResponsiveSameLine(gBtnW);
+            bool lurkerValid = (GetActiveBiomeIndex() == 6);
+            if (!lurkerValid) ImGui::BeginDisabled(true);
+            if (ImGui::Button(TR("GREED_LURKER"),    ImVec2(gBtnW, 32))) SpawnEnemyType(14, g_config.spawnUnitCount);
+            if (!lurkerValid) {
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                    ImGui::SetTooltip("%s (Pharaoh Lands)", TR("TIP_NOT_AVAIL"));
+                }
             }
-            ImGui::SameLine(260);
-            if (ImGui::RadioButton("Monarch Position", !g_config.spawnAtCampfire)) {
-                g_config.spawnAtCampfire = false;
-                LogAction("Spawner", LogType::Info, "Spawn location set to Monarch Position");
-            }
-
-            DrawSectionHeader("CITIZENS & WORKERS");
-            if (ImGui::Button("Villager (Peasant)", ImVec2(180, 32))) SpawnUnit("Peasant",  g_config.spawnUnitCount, g_config.spawnAtCampfire);
-            ImGui::SameLine();
-            if (ImGui::Button("Vagrant (Beggar)",   ImVec2(180, 32))) SpawnUnit("Beggar",   g_config.spawnUnitCount, g_config.spawnAtCampfire);
-            ImGui::SameLine();
-            if (ImGui::Button("Archer",             ImVec2(130, 32))) SpawnUnit("Archer",   g_config.spawnUnitCount, g_config.spawnAtCampfire);
-
-            if (ImGui::Button("Builder",            ImVec2(130, 32))) SpawnUnit("Worker",   g_config.spawnUnitCount, g_config.spawnAtCampfire);
-            ImGui::SameLine();
-            if (ImGui::Button("Farmer",             ImVec2(130, 32))) SpawnUnit("Farmer",   g_config.spawnUnitCount, g_config.spawnAtCampfire);
-            ImGui::SameLine();
-            if (ImGui::Button("Pikeman",            ImVec2(130, 32))) SpawnUnit("Pikeman",  g_config.spawnUnitCount, g_config.spawnAtCampfire);
-            ImGui::SameLine();
-            if (ImGui::Button("Knight",             ImVec2(130, 32))) SpawnUnit("Knight",   g_config.spawnUnitCount, g_config.spawnAtCampfire);
-
-            if (ImGui::Button("Berserker (Norse)",  ImVec2(180, 32))) SpawnUnit("Berserker",g_config.spawnUnitCount, g_config.spawnAtCampfire);
-            ImGui::SameLine();
-            if (ImGui::Button("Ninja (Shogun)",     ImVec2(160, 32))) SpawnUnit("Ninja",    g_config.spawnUnitCount, g_config.spawnAtCampfire);
-
-            DrawSectionHeader("HERMITS & SPECIALISTS");
-            if (ImGui::Button("Bakery Hermit",      ImVec2(160, 32))) SpawnHermit("Bakery");
-            ImGui::SameLine();
-            if (ImGui::Button("Ballista Hermit",    ImVec2(160, 32))) SpawnHermit("Ballista");
-            ImGui::SameLine();
-            if (ImGui::Button("Stable Hermit",      ImVec2(160, 32))) SpawnHermit("Stable");
-
-            if (ImGui::Button("Horn Hermit",        ImVec2(160, 32))) SpawnHermit("Horn");
-            ImGui::SameLine();
-            if (ImGui::Button("Fire Hermit",        ImVec2(160, 32))) SpawnHermit("Fire");
-            ImGui::SameLine();
-            if (ImGui::Button("Warrior Hermit",     ImVec2(160, 32))) SpawnHermit("Warrior");
-            ImGui::SameLine();
-            if (ImGui::Button("Berserker Hermit",   ImVec2(170, 32))) SpawnHermit("Berserker");
-
-            DrawSectionHeader("GREED / ENEMY SPAWNER");
-            if (ImGui::Button("Greedling",          ImVec2(140, 32))) SpawnEnemyType(0, g_config.spawnUnitCount);
-            ImGui::SameLine();
-            if (ImGui::Button("Flyer (Squid)",      ImVec2(140, 32))) SpawnEnemyType(4, g_config.spawnUnitCount);
-            ImGui::SameLine();
-            if (ImGui::Button("Crown Stealer",      ImVec2(150, 32))) SpawnEnemyType(7, g_config.spawnUnitCount);
-            ImGui::SameLine();
-            if (ImGui::Button("Breeder (Boss)",     ImVec2(150, 32))) SpawnEnemyType(5, g_config.spawnUnitCount);
-
-            if (ImGui::Button("Crusher",            ImVec2(140, 32))) SpawnEnemyType(10, g_config.spawnUnitCount);
-            ImGui::SameLine();
-            if (ImGui::Button("Greed Knight",       ImVec2(140, 32))) SpawnEnemyType(11, g_config.spawnUnitCount);
-            ImGui::SameLine();
-            if (ImGui::Button("Greed Archer",       ImVec2(140, 32))) SpawnEnemyType(12, g_config.spawnUnitCount);
         }
 
         // ── TAB 3: LAB ───────────────────────────────────────────────────
         else if (s_activeTab == 3) {
-            DrawSectionHeader("WORLD & SEASONS");
-            if (ImGui::Button("Spring", ImVec2(100, 32))) SetSeason(0);
-            ImGui::SameLine();
-            if (ImGui::Button("Summer", ImVec2(100, 32))) SetSeason(1);
-            ImGui::SameLine();
-            if (ImGui::Button("Autumn", ImVec2(100, 32))) SetSeason(2);
-            ImGui::SameLine();
-            if (ImGui::Button("Winter", ImVec2(100, 32))) SetSeason(3);
-            ImGui::SameLine();
-            if (ImGui::Button("Skip Time Phase", ImVec2(160, 32))) SkipTimePhase();
+            DrawTabHeadline(TR("HL_TAB_LAB"), TR("SUB_TAB_LAB"));
+
+            // SECTION 1: TIME, WEATHER & SEASONS
+            DrawSectionHeader(TR("SEC_TIME_SEASON"));
+            float contentW = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
+            float seasonBtnW = (contentW - 32.0f) / 4.0f;
+            if (seasonBtnW < 90.0f) seasonBtnW = 90.0f;
+
+            if (ImGui::Button(TR("SEASON_SPRING"), ImVec2(seasonBtnW, 32))) SetSeason(0);
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("SEASON_SUMMER"), ImVec2(seasonBtnW, 32))) SetSeason(1);
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("SEASON_AUTUMN"), ImVec2(seasonBtnW, 32))) SetSeason(2);
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("SEASON_WINTER"), ImVec2(seasonBtnW, 32))) SetSeason(3);
 
             ImGui::Spacing();
-            if (ImGui::Checkbox("Lock Summer Season", &g_config.lockSummer)) {
-                LogAction("Lab", LogType::Info, "Lock Summer Season %s", g_config.lockSummer ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Clear Weather (No Rain/Snow)", &g_config.clearWeather)) {
-                LogAction("Lab", LogType::Info, "Clear Weather %s", g_config.clearWeather ? "ON" : "OFF");
-            }
-            if (ImGui::Checkbox("Disable Blood Moons", &g_config.bloodMoonDisabled)) {
-                SetBloodMoon(g_config.bloodMoonDisabled);
-                LogAction("Lab", LogType::Info, "Disable Blood Moons %s", g_config.bloodMoonDisabled ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Buoyant Currency", &g_config.coinsStayDry)) {
-                LogAction("Lab", LogType::Info, "Buoyant Currency %s", g_config.coinsStayDry ? "ON" : "OFF");
-            }
-            if (ImGui::Checkbox("Self-Repairing Walls", &g_config.indestructibleWalls)) {
-                if (g_config.indestructibleWalls) ApplyIndestructibleWalls();
-                LogAction("Lab", LogType::Info, "Self-Repairing Walls %s", g_config.indestructibleWalls ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Instant Castle Upgrade", &g_config.instantCastle)) {
-                LogAction("Lab", LogType::Info, "Instant Castle Upgrade %s", g_config.instantCastle ? "ON" : "OFF");
-            }
-            if (ImGui::Checkbox("Instant Day Skip", &g_config.instantDaySkip)) {
-                LogAction("Lab", LogType::Info, "Instant Day Skip %s", g_config.instantDaySkip ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Animal Spawn Boost", &g_config.animalSpawnBoost)) {
-                LogAction("Lab", LogType::Info, "Animal Spawn Boost %s", g_config.animalSpawnBoost ? "ON" : "OFF");
+            if (ImGui::Button(TR("WEATHER_CLEAR"), ImVec2(seasonBtnW, 32))) { SetWeather(1); g_config.clearWeather = true; SaveConfig(); }
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("WEATHER_RAIN"), ImVec2(seasonBtnW, 32))) { SetWeather(2); g_config.clearWeather = false; SaveConfig(); }
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("WEATHER_STORM"), ImVec2(seasonBtnW, 32))) { SetWeather(3); g_config.clearWeather = false; SaveConfig(); }
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("WEATHER_FOG"), ImVec2(seasonBtnW, 32))) { SetWeather(4); g_config.clearWeather = false; SaveConfig(); }
+
+            ImGui::Spacing();
+            if (BeginGrid("LabTime", 2)) {
+                GridCell(0, 2);
+                if (ImGui::Button(TR("BTN_SKIP_PHASE"), ImVec2(-FLT_MIN, 32))) SkipTimePhase();
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_INST_DAY"), &g_config.instantDaySkip)) {
+                    SaveConfig();
+                    ToastToggle("CHK_INST_DAY", g_config.instantDaySkip);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_LOCK_SUMMER"), &g_config.lockSummer)) {
+                    SaveConfig();
+                    ToastToggle("CHK_LOCK_SUMMER", g_config.lockSummer);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_CLEAR_WEATHER"), &g_config.clearWeather)) {
+                    if (g_config.clearWeather) SetWeather(1);
+                    SaveConfig();
+                    ToastToggle("CHK_CLEAR_WEATHER", g_config.clearWeather);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_DISABLE_BLOOD"), &g_config.bloodMoonDisabled)) {
+                    SetBloodMoon(g_config.bloodMoonDisabled);
+                    SaveConfig();
+                    ToastToggle("CHK_DISABLE_BLOOD", g_config.bloodMoonDisabled);
+                }
+                ImGui::EndTable();
             }
 
-            if (ImGui::Button("Regrow All Trees",  ImVec2(200, 32))) RegrowTrees();
-            if (ImGui::SliderFloat("Tree Regrowth Speed", &g_config.treeRegrowthMult, 0.1f, 5.0f, "%.1fx")) {
-                LogAction("Lab", LogType::Info, "Tree Regrowth Speed set to %.1fx", g_config.treeRegrowthMult);
+            // SECTION 2: KINGDOM & TECHNOLOGY
+            DrawSectionHeader(TR("SEC_TECH_KINGDOM"));
+            if (BeginGrid("LabKingdomBtns", 2)) {
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_UPGRADE_CASTLE"),     ImVec2(-FLT_MIN, 32))) InstantCastleUpgrade();
+                GridCell(1, 2); if (ImGui::Button(TR("BTN_REPAIR_WALLS"),       ImVec2(-FLT_MIN, 32))) RepairAllWalls();
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_COMPLETE_BOAT"),      ImVec2(-FLT_MIN, 32))) CompleteAndLaunchBoat();
+                GridCell(1, 2); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_CHOP_TREES"), &g_config.autoChopTrees)) {
+                    QueueAction([]() { SetAutoChopTrees(g_config.autoChopTrees); });
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_CHOP_TREES", g_config.autoChopTrees);
+                }
+                ImGui::EndTable();
             }
-            if (ImGui::SliderInt("Recruit Cap (0=default)", &g_config.recruitCap, 0, 50)) {
-                LogAction("Lab", LogType::Info, "Recruit Cap set to %d", g_config.recruitCap);
-            }
-
-            DrawSectionHeader("UNIT BOOSTS");
-            if (ImGui::Checkbox("Archer Fire Rate Boost", &g_config.archerFireBoost)) {
-                LogAction("Lab", LogType::Info, "Archer Fire Rate Boost %s", g_config.archerFireBoost ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Rapid Citizen Housing", &g_config.rapidCitizenHousing)) {
-                LogAction("Lab", LogType::Info, "Rapid Citizen Housing %s", g_config.rapidCitizenHousing ? "ON" : "OFF");
-            }
-            if (ImGui::Checkbox("Berserker Rage Mode", &g_config.berserkerRage)) {
-                LogAction("Lab", LogType::Info, "Berserker Rage Mode %s", g_config.berserkerRage ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Ninja Speed Boost", &g_config.ninjaSpeedBoost)) {
-                LogAction("Lab", LogType::Info, "Ninja Speed Boost %s", g_config.ninjaSpeedBoost ? "ON" : "OFF");
-            }
-            if (ImGui::Checkbox("Elite Knights", &g_config.eliteKnights)) {
-                LogAction("Lab", LogType::Info, "Elite Knights %s", g_config.eliteKnights ? "ON" : "OFF");
-            }
-            ImGui::SameLine(280);
-            if (ImGui::Checkbox("Farm Output Boost", &g_config.farmOutputBoost)) {
-                LogAction("Lab", LogType::Info, "Farm Output Boost %s", g_config.farmOutputBoost ? "ON" : "OFF");
-            }
-            if (ImGui::Checkbox("Tower Fire Boost", &g_config.towerFireBoost)) {
-                LogAction("Lab", LogType::Info, "Tower Fire Boost %s", g_config.towerFireBoost ? "ON" : "OFF");
+            if (CheckboxSaved(TR("CHK_PROTECT_CAMPS"), &g_config.protectCampsWhenClearing)) {
+                SaveConfig();
+                ToastToggle("CHK_PROTECT_CAMPS", g_config.protectCampsWhenClearing);
             }
 
-            DrawSectionHeader("BALLISTA CONTROLS");
-            if (ImGui::Checkbox("Ballista Boost", &g_config.ballistaBoost)) {
-                LogAction("Lab", LogType::Info, "Ballista Boost %s", g_config.ballistaBoost ? "ON" : "OFF");
-            }
-            if (ImGui::SliderFloat("Ballista Reload Time", &g_config.ballistaReloadMult, 0.001f, 2.0f, "%.3fx")) {
-                LogAction("Lab", LogType::Info, "Ballista Reload Time set to %.3fx", g_config.ballistaReloadMult);
-            }
-            if (ImGui::SliderFloat("Ballista Bolt Speed", &g_config.ballistaFlightMult, 1.0f, 5.0f, "%.1fx")) {
-                LogAction("Lab", LogType::Info, "Ballista Bolt Speed set to %.1fx", g_config.ballistaFlightMult);
+            ImGui::Spacing();
+            MonitorSnapshot labSnap = GetMonitorSnapshotCopy();
+            if (BeginGrid("LabTech", 2)) {
+                bool stoneUnlocked = labSnap.stoneUnlocked;
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_UNLOCK_STONE"), &stoneUnlocked)) {
+                    SetStoneTechUnlocked(stoneUnlocked);
+                    ToastToggle("CHK_UNLOCK_STONE", stoneUnlocked);
+                }
+                bool ironUnlocked = labSnap.ironUnlocked;
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_UNLOCK_IRON"), &ironUnlocked)) {
+                    SetIronTechUnlocked(ironUnlocked);
+                    ToastToggle("CHK_UNLOCK_IRON", ironUnlocked);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_REPAIR_WALLS"), &g_config.indestructibleWalls)) {
+                    if (g_config.indestructibleWalls) ApplyIndestructibleWalls();
+                    SaveConfig();
+                    ToastToggle("CHK_REPAIR_WALLS", g_config.indestructibleWalls);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_BUOYANT"), &g_config.coinsStayDry)) {
+                    SaveConfig();
+                    ToastToggle("CHK_BUOYANT", g_config.coinsStayDry);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_HOUSING"), &g_config.rapidCitizenHousing)) {
+                    SaveConfig();
+                    ToastToggle("CHK_HOUSING", g_config.rapidCitizenHousing);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_ANIMAL_BOOST"), &g_config.animalSpawnBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_ANIMAL_BOOST", g_config.animalSpawnBoost);
+                }
+                ImGui::EndTable();
             }
 
-            DrawSectionHeader("CATAPULT CONTROLS");
-            if (ImGui::Checkbox("Catapult Boost", &g_config.catapultBoost)) {
-                LogAction("Lab", LogType::Info, "Catapult Boost %s", g_config.catapultBoost ? "ON" : "OFF");
+            ImGui::Spacing();
+            SliderIntSaved(TR("SLD_RECRUIT_CAP"), &g_config.recruitCap, 0, 50, 0);
+            SliderFloatSaved(TR("SLD_CAMP_SPAWN_RATE"), &g_config.campSpawnRateMult, 0.5f, 5.0f, "%.1fx", 1.0f);
+
+            // SECTION 3: WORLD BUFFS & DEFENSES
+            DrawSectionHeader(TR("SEC_WORLD_BUFF"));
+            if (CheckboxSaved(TR("CHK_FIRE_ARROWS"), &g_config.archerFireArrows)) {
+                SaveConfig();
+                ToastToggle("CHK_FIRE_ARROWS", g_config.archerFireArrows);
             }
-            if (ImGui::SliderFloat("Catapult Reload Time", &g_config.catapultReloadMult, 0.001f, 2.0f, "%.3fx")) {
-                LogAction("Lab", LogType::Info, "Catapult Reload Time set to %.3fx", g_config.catapultReloadMult);
+            ImGui::Spacing();
+
+            if (CheckboxSaved(TR("CHK_ARCHER_BOOST"), &g_config.archerFireBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_ARCHER_BOOST", g_config.archerFireBoost);
             }
-            if (ImGui::SliderFloat("Catapult Stone Speed", &g_config.catapultFlightMult, 1.0f, 5.0f, "%.1fx")) {
-                LogAction("Lab", LogType::Info, "Catapult Stone Speed set to %.1fx", g_config.catapultFlightMult);
+            if (g_config.archerFireBoost) {
+                SliderFloatSaved(TR("SLD_ARCHER_FIRE_RATE"), &g_config.archerFireRate, 1.0f, 5.0f, "%.1fx", 1.6f);
             }
 
-            DrawSectionHeader("STEED ABILITIES");
-            if (ImGui::Checkbox("Charge Damage Boost", &g_config.chargeDmgBoost)) {
-                LogAction("Lab", LogType::Info, "Charge Damage Boost %s", g_config.chargeDmgBoost ? "ON" : "OFF");
+            if (CheckboxSaved(TR("CHK_TOWER_BOOST"), &g_config.towerFireBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_TOWER_BOOST", g_config.towerFireBoost);
             }
-            if (ImGui::SliderFloat("Buff Aura Duration", &g_config.buffAuraDuration, 1.0f, 10.0f, "%.1fx")) {
-                LogAction("Lab", LogType::Info, "Buff Aura Duration set to %.1fx", g_config.buffAuraDuration);
+            if (g_config.towerFireBoost) {
+                SliderFloatSaved(TR("SLD_TOWER_FIRE_RATE"), &g_config.towerFireRate, 1.0f, 5.0f, "%.1fx", 2.0f);
             }
+            ImGui::Spacing();
+
+            if (BeginGrid("LabUnitBuffs", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_ELITE_KNIGHTS"), &g_config.eliteKnights)) {
+                    SaveConfig();
+                    ToastToggle("CHK_ELITE_KNIGHTS", g_config.eliteKnights);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_BERSERKER_RAGE"), &g_config.berserkerRage)) {
+                    SaveConfig();
+                    ToastToggle("CHK_BERSERKER_RAGE", g_config.berserkerRage);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_NINJA_SPEED"), &g_config.ninjaSpeedBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_NINJA_SPEED", g_config.ninjaSpeedBoost);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_FARM_OUTPUT"), &g_config.farmOutputBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_FARM_OUTPUT", g_config.farmOutputBoost);
+                }
+                ImGui::EndTable();
+            }
+
+            // SECTION 4: SIEGE WEAPONRY
+            DrawSectionHeader(TR("SEC_SIEGE_WEAPONS"));
+            if (CheckboxSaved(TR("CHK_BALLISTA_BOOST"), &g_config.ballistaBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_BALLISTA_BOOST", g_config.ballistaBoost);
+            }
+            SliderFloatSaved(TR("SLD_BALLISTA_RELOAD"), &g_config.ballistaReloadMult, 0.001f, 2.0f, "%.3fx");
+            SliderFloatSaved(TR("SLD_BALLISTA_SPEED"), &g_config.ballistaFlightMult, 1.0f, 5.0f, "%.1fx");
+
+            ImGui::Spacing();
+            if (CheckboxSaved(TR("CHK_CATAPULT_BOOST"), &g_config.catapultBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_CATAPULT_BOOST", g_config.catapultBoost);
+            }
+            SliderFloatSaved(TR("SLD_CATAPULT_RELOAD"), &g_config.catapultReloadMult, 0.001f, 2.0f, "%.3fx");
+            SliderFloatSaved(TR("SLD_CATAPULT_SPEED"), &g_config.catapultFlightMult, 1.0f, 5.0f, "%.1fx");
+
+            DrawSectionHeader(TR("SEC_SPACE_BOULDER"));
+            if (IsRTL()) {
+                float bW = 240.0f;
+                float bAvail = ImGui::GetContentRegionAvail().x;
+                if (bAvail > bW) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + bAvail - bW);
+            }
+            if (ImGui::Button(TR("BTN_LAUNCH_BOULDER"), ImVec2(240, 32))) {
+                LaunchBoulder();
+            }
+            SliderFloatSaved(TR("SLD_SPACE_BOULDER_SPEED"), &g_config.spaceBoulderSpeed, 5.0f, 60.0f, "%.1f");
+
+            ImGui::Spacing();
+            if (CheckboxSaved(TR("CHK_CHARGE_DMG"), &g_config.chargeDmgBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_CHARGE_DMG", g_config.chargeDmgBoost);
+            }
+            SliderFloatSaved(TR("SLD_AURA_DUR"), &g_config.buffAuraDuration, 1.0f, 10.0f, "%.1fx");
         }
 
         // ── TAB 4: HARD MODE ─────────────────────────────────────────────
         else if (s_activeTab == 4) {
-            DrawSectionHeader("DIFFICULTY SLIDERS");
-            if (ImGui::SliderFloat("Enemy Wave Size", &g_config.waveMultiplier, 0.1f, 10.0f, "%.1fx")) {
-                LogAction("HardMode", LogType::Info, "Enemy Wave Size multiplier set to %.1fx", g_config.waveMultiplier);
-            }
-            if (ImGui::SliderFloat("Enemy Move Speed", &g_config.enemySpeedMultiplier, 0.5f, 3.0f, "%.1fx")) {
-                LogAction("HardMode", LogType::Info, "Enemy Move Speed multiplier set to %.1fx", g_config.enemySpeedMultiplier);
-            }
-            if (ImGui::SliderFloat("Portal Spawn Rate", &g_config.portalSpawnRate, 0.1f, 5.0f, "%.1fx")) {
-                LogAction("HardMode", LogType::Info, "Portal Spawn Rate multiplier set to %.1fx", g_config.portalSpawnRate);
-            }
-            if (ImGui::SliderFloat("Greed Queen HP", &g_config.greedQueenHPScale, 0.5f, 5.0f, "%.1fx")) {
-                LogAction("HardMode", LogType::Info, "Greed Queen HP scale set to %.1fx", g_config.greedQueenHPScale);
-            }
-            if (ImGui::SliderFloat("Director Threat Scale", &g_config.directorThreatMult, 0.1f, 5.0f, "%.1fx")) {
-                LogAction("HardMode", LogType::Info, "Director Threat scale set to %.1fx", g_config.directorThreatMult);
-            }
+            DrawTabHeadline(TR("HL_TAB_HARD"), TR("SUB_TAB_HARD"));
 
-            DrawSectionHeader("RULES & RESTRICTIONS");
-            if (ImGui::Checkbox("Prevent Greed Crown Stealing", &g_config.noCrownStealing)) {
-                LogAction("HardMode", LogType::Info, "Greed Crown Stealing prevention %s", g_config.noCrownStealing ? "ENABLED" : "DISABLED");
+            DrawSectionHeader(TR("SEC_DIFFICULTY"));
+            SliderFloatSaved(TR("SLD_ENEMY_WAVE"), &g_config.waveMultiplier, 0.1f, 10.0f, "%.1fx");
+            SliderFloatSaved(TR("SLD_ENEMY_SPEED_H"), &g_config.enemySpeedMultiplier, 0.5f, 3.0f, "%.1fx");
+            SliderFloatSaved(TR("SLD_PORTAL_SPAWN_H"), &g_config.portalSpawnRate, 0.1f, 5.0f, "%.1fx");
+            SliderFloatSaved(TR("SLD_QUEEN_HP"), &g_config.greedQueenHPScale, 0.5f, 5.0f, "%.1fx");
+            SliderFloatSaved(TR("SLD_DIRECTOR_H"), &g_config.directorThreatMult, 0.1f, 30.0f, "%.1fx");
+
+            DrawSectionHeader(TR("SEC_RULES"));
+            if (CheckboxSaved(TR("CHK_NO_CROWN_STEAL"), &g_config.noCrownStealing)) {
+                SaveConfig();
+                ToastToggle("CHK_NO_CROWN_STEAL", g_config.noCrownStealing);
             }
-            ImGui::TextColored(ImVec4(0.65f, 0.55f, 0.35f, 1.0f),
-                "Note: Crown stealing prevention takes effect on the next wave attack.");
+            DrawAlignedText(ImVec4(0.65f, 0.55f, 0.35f, 1.0f), TR("TXT_NOTE_CROWN"));
         }
 
-        // ── TAB 5: KINGDOM MONITOR ───────────────────────────────────────
+        // ── TAB 5: MONITOR ────────────────────────────────────────────────
         else if (s_activeTab == 5) {
-            DrawSectionHeader("KINGDOM STATUS MONITOR");
-            KingdomStats stats = GetCurrentStats();
-
-            ImGui::TextColored(ImVec4(0.94f, 0.75f, 0.15f, 1.0f), "Day: %d", stats.dayNumber);
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            ImGui::Columns(2, "StatsCol", false);
-            ImGui::Text("Citizens: %d",     stats.totalCitizens);
-            ImGui::Text("Vagrants: %d",     stats.vagrants);
-            ImGui::Text("Archers: %d",      stats.archers);
-            ImGui::Text("Builders: %d",     stats.builders);
-            ImGui::Text("Standing Walls: %d",stats.standingWalls);
-            ImGui::Text("Active Portals: %d",stats.intactPortals);
-            ImGui::NextColumn();
-            ImGui::TextColored(ImVec4(0.94f, 0.85f, 0.30f, 1.0f), "Coins: %d",  stats.coins);
-            ImGui::TextColored(ImVec4(0.40f, 0.95f, 0.40f, 1.0f), "Gems:  %d",  stats.gems);
-            ImGui::TextColored(ImVec4(0.65f, 0.80f, 1.00f, 1.0f), "Steed: %s",  stats.steedName);
-            ImGui::TextColored(ImVec4(0.65f, 0.80f, 1.00f, 1.0f), "Stamina: %.0f%%", stats.steedStaminaPct * 100.0f);
-            ImGui::Columns(1);
+            DrawTabHeadline(TR("HL_TAB_MONITOR"), TR("SUB_TAB_MONITOR"));
+            RenderMonitorControlCenterTab();
         }
 
-        // ── TAB 6: SETTINGS ──────────────────────────────────────────────
-        else if (s_activeTab == 6) {
+#if KE_ENABLE_MUSIC_HUB
+        // ── MUSIC JUKEBOX (Dev build) ────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_MUSIC) {
+            DrawTabHeadline(TR("HL_TAB_MUSIC"), TR("SUB_TAB_MUSIC"));
+            MusicSnapshot mSnap = GetMusicSnapshot();
+
+            auto FormatTimeMMSS = [](float sec, char* out, size_t cap) {
+                if (sec < 0.0f) sec = 0.0f;
+                int total = (int)(sec + 0.5f);
+                int m = total / 60;
+                int s = total % 60;
+                snprintf(out, cap, "%02d:%02d", m, s);
+            };
+
+            DrawSectionHeader(TR("SEC_MUSIC_NOW"));
+            float nowCardH = ImGui::GetTextLineHeightWithSpacing() * 4.6f + 42.0f * scale;
+            ImGui::BeginChild("NowPlayingCard", ImVec2(0, nowCardH), true);
+            {
+                if (mSnap.isPlaying || mSnap.isPaused) {
+                    const char* statusTxt = mSnap.isPlaying ? TR("LBL_MUSIC_PLAYING") : TR("LBL_MUSIC_PAUSED");
+                    ImVec4 statusCol = mSnap.isPlaying ? ImVec4(0.35f, 0.90f, 0.45f, 1.0f) : ImVec4(0.95f, 0.80f, 0.25f, 1.0f);
+                    ImGui::TextColored(statusCol, "[%s]", statusTxt);
+                    ImGui::SameLine();
+                }
+                if (!mSnap.currentTrackName.empty()) {
+                    ImGui::TextColored(ImVec4(0.98f, 0.86f, 0.45f, 1.0f), "%s", mSnap.currentTrackName.c_str());
+                } else {
+                    ImGui::TextColored(ImVec4(0.68f, 0.64f, 0.56f, 1.0f), "%s", TR("LBL_MUSIC_IDLE"));
+                }
+
+                if (mSnap.currentIndex >= 0 && mSnap.currentIndex < (int)mSnap.tracks.size()) {
+                    const MusicTrackInfo& curTr = mSnap.tracks[mSnap.currentIndex];
+                    ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 36.0f * scale);
+                    ImGui::PushStyleColor(ImGuiCol_Text, curTr.isFavorite ? ImVec4(0.98f, 0.82f, 0.22f, 1.0f) : ImVec4(0.55f, 0.52f, 0.46f, 1.0f));
+                    if (ImGui::SmallButton(curTr.isFavorite ? "[*]##NowFav" : "[ ]##NowFav")) {
+                        MusicToggleFavorite(curTr.rawName);
+                    }
+                    ImGui::PopStyleColor();
+                }
+
+                ImGui::Spacing();
+
+                // Interactive Seek / Timeline Scrubber
+                static bool s_scrubbing = false;
+                static float s_scrubVal = 0.0f;
+                float dispCur = s_scrubbing ? s_scrubVal : mSnap.currentTime;
+                float maxLen = (mSnap.totalLength > 0.1f) ? mSnap.totalLength : 1.0f;
+                char curBuf[16], totBuf[16], ovBuf[48];
+                FormatTimeMMSS(dispCur, curBuf, sizeof(curBuf));
+                FormatTimeMMSS(mSnap.totalLength, totBuf, sizeof(totBuf));
+                snprintf(ovBuf, sizeof(ovBuf), "%s / %s", curBuf, totBuf);
+
+                bool noTrackLen = (mSnap.totalLength <= 0.1f);
+                if (noTrackLen) ImGui::BeginDisabled(true);
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                if (ImGui::SliderFloat("##MusicSeekBar", &dispCur, 0.0f, maxLen, "", ImGuiSliderFlags_NoRoundToFormat)) {
+                    s_scrubbing = true;
+                    s_scrubVal = dispCur;
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    MusicSeek(s_scrubVal);
+                    s_scrubbing = false;
+                } else if (!ImGui::IsItemActive()) {
+                    s_scrubbing = false;
+                }
+                {
+                    ImVec2 rMin = ImGui::GetItemRectMin();
+                    ImVec2 rMax = ImGui::GetItemRectMax();
+                    ImVec2 txtSz = ImGui::CalcTextSize(ovBuf);
+                    ImVec2 txtPos(rMin.x + (rMax.x - rMin.x - txtSz.x) * 0.5f, rMin.y + (rMax.y - rMin.y - txtSz.y) * 0.5f);
+                    ImGui::GetWindowDrawList()->AddText(txtPos, IM_COL32(235, 228, 210, noTrackLen ? 120 : 255), ovBuf);
+                }
+                if (noTrackLen) ImGui::EndDisabled();
+
+                ImGui::Spacing();
+                if (BeginGrid("MusicTransportBar", 4)) {
+                    GridCell(0, 4);
+                    if (ImGui::Button(TR("BTN_MUSIC_PREV"), ImVec2(-FLT_MIN, 30.0f))) {
+                        MusicPrev();
+                    }
+                    GridCell(1, 4);
+                    const char* ppLabel = mSnap.isPlaying ? TR("BTN_MUSIC_PAUSE") : TR("BTN_MUSIC_PLAY");
+                    if (ImGui::Button(ppLabel, ImVec2(-FLT_MIN, 30.0f))) {
+                        MusicTogglePause();
+                    }
+                    GridCell(2, 4);
+                    if (ImGui::Button(TR("BTN_MUSIC_STOP"), ImVec2(-FLT_MIN, 30.0f))) {
+                        MusicStop();
+                    }
+                    GridCell(3, 4);
+                    if (ImGui::Button(TR("BTN_MUSIC_NEXT"), ImVec2(-FLT_MIN, 30.0f))) {
+                        MusicNext();
+                    }
+                    ImGui::EndTable();
+                }
+            }
+            ImGui::EndChild();
+
+            DrawSectionHeader(TR("SEC_MUSIC_CONTROLS"));
+            DrawAlignedText(ImVec4(0.85f, 0.80f, 0.70f, 1.0f), TR("LBL_MUSIC_REPEAT"));
+            const char* repKeys[4] = { "OPT_REPEAT_OFF", "OPT_REPEAT_ONE", "OPT_REPEAT_ALL", "OPT_REPEAT_SHUFFLE" };
+            if (BeginGrid("MusicRepeatPills", 4)) {
+                for (int rm = 0; rm < 4; rm++) {
+                    GridCell(rm, 4);
+                    bool active = (g_config.musicRepeatMode == rm);
+                    if (active) {
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.32f, 0.24f, 0.12f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.96f, 0.80f, 0.24f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.90f, 0.40f, 1.0f));
+                    }
+                    if (ImGui::Button(TR(repKeys[rm]), ImVec2(-FLT_MIN, 28.0f))) {
+                        MusicSetRepeatMode(rm);
+                        SaveConfig();
+                    }
+                    if (active) ImGui::PopStyleColor(3);
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::Spacing();
+            {
+                DrawAlignedText(ImVec4(0.88f, 0.84f, 0.76f, 1.0f), TR("SLD_MUSIC_SPEED"));
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                if (ImGui::SliderFloat("##MusicPitchSlider", &g_config.musicPitch, 0.50f, 2.00f, "%.2fx")) {
+                    MusicSetPitch(g_config.musicPitch);
+                    MarkConfigDirty();
+                }
+                const float presets[4] = { 0.75f, 1.00f, 1.25f, 1.50f };
+                const char* presetLbls[4] = { "0.75x", "1.0x", "1.25x", "1.5x" };
+                if (BeginGrid("MusicSpeedPresets", 4)) {
+                    for (int pi = 0; pi < 4; pi++) {
+                        GridCell(pi, 4);
+                        bool curP = (fabsf(g_config.musicPitch - presets[pi]) < 0.02f);
+                        if (curP) {
+                            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.22f, 0.10f, 1.0f));
+                            ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.95f, 0.78f, 0.25f, 1.0f));
+                        }
+                        if (ImGui::Button(presetLbls[pi], ImVec2(-FLT_MIN, 24.0f))) {
+                            MusicSetPitch(presets[pi]);
+                            SaveConfig();
+                        }
+                        if (curP) ImGui::PopStyleColor(2);
+                    }
+                    ImGui::EndTable();
+                }
+            }
+
+            SliderFloatSaved(TR("SLD_MUSIC_FADE"), &g_config.musicFadeDuration, 0.0f, 3.0f, "%.1fs", 0.8f);
+
+            ImGui::Spacing();
+            if (BeginGrid("MusicRadioToggles", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_MUSIC_LOCK"), &g_config.musicBlockDirector)) {
+                    MusicSetBlockDirector(g_config.musicBlockDirector);
+                    SaveConfig();
+                    ToastToggle("CHK_MUSIC_LOCK", g_config.musicBlockDirector);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_MUSIC_ONLY"), &g_config.musicOnlyMuteSfx)) {
+                    MusicSetOnlyMode(g_config.musicOnlyMuteSfx);
+                    SaveConfig();
+                    ToastToggle("CHK_MUSIC_ONLY", g_config.musicOnlyMuteSfx);
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_MUSIC_FAV_ONLY"), &g_config.musicFavoritesOnly)) {
+                    SaveConfig();
+                    ToastToggle("CHK_MUSIC_FAV_ONLY", g_config.musicFavoritesOnly);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_MUSIC_TOASTS"), &g_config.musicShowToasts)) {
+                    SaveConfig();
+                    ToastToggle("CHK_MUSIC_TOASTS", g_config.musicShowToasts);
+                }
+                ImGui::EndTable();
+            }
+
+            DrawSectionHeader(TR("SEC_MUSIC_MIXER"));
+            {
+                static float s_uiMusicVol = 0.5f;
+                static float s_uiSfxVol   = 1.0f;
+                static bool s_volSyncedOnce = false;
+                static DWORD s_volHoldUntil = 0;
+                if (!s_volSyncedOnce && mSnap.ready) {
+                    s_uiMusicVol = mSnap.musicVolume;
+                    s_uiSfxVol = mSnap.sfxVolume;
+                    s_volSyncedOnce = true;
+                }
+                DWORD nowVolMs = GetTickCount();
+                if (BeginGrid("MusicMixerGrid", 2)) {
+                    GridCell(0, 2);
+                    DrawAlignedText(ImVec4(0.88f, 0.84f, 0.76f, 1.0f), TR("SLD_MUSIC_VOL"));
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    int mPct = (int)(s_uiMusicVol * 100.0f + 0.5f);
+                    if (ImGui::SliderInt("##MusicVolSlider", &mPct, 0, 100, "%d%%")) {
+                        s_uiMusicVol = mPct / 100.0f;
+                        MusicSetVolumes(s_uiMusicVol, s_uiSfxVol);
+                        s_volHoldUntil = nowVolMs + 350;
+                    } else if (!ImGui::IsItemActive() && nowVolMs > s_volHoldUntil && mSnap.ready) {
+                        s_uiMusicVol = mSnap.musicVolume;
+                    }
+
+                    GridCell(1, 2);
+                    DrawAlignedText(ImVec4(0.88f, 0.84f, 0.76f, 1.0f), TR("SLD_SFX_VOL"));
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    int sPct = (int)(s_uiSfxVol * 100.0f + 0.5f);
+                    if (ImGui::SliderInt("##SfxVolSlider", &sPct, 0, 100, "%d%%")) {
+                        s_uiSfxVol = sPct / 100.0f;
+                        MusicSetVolumes(s_uiMusicVol, s_uiSfxVol);
+                        s_volHoldUntil = nowVolMs + 350;
+                    } else if (!ImGui::IsItemActive() && nowVolMs > s_volHoldUntil && mSnap.ready) {
+                        s_uiSfxVol = mSnap.sfxVolume;
+                    }
+                    ImGui::EndTable();
+                }
+            }
+
+            DrawSectionHeader(TR("SEC_MUSIC_LIBRARY"));
+            static char s_musicSearch[64] = "";
+            static bool s_musicFavFilter = false;
+
+            if (BeginGrid("MusicSearchBar", 4)) {
+                GridCell(0, 4);
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::InputTextWithHint("##MusicSearch", TR("LBL_MUSIC_SEARCH"), s_musicSearch, sizeof(s_musicSearch));
+
+                GridCell(1, 4);
+                if (!s_musicFavFilter) {
+                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.28f, 0.21f, 0.11f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.94f, 0.76f, 0.20f, 1.0f));
+                }
+                if (ImGui::Button(TR("BTN_MUSIC_ALL"), ImVec2(-FLT_MIN, 26.0f))) s_musicFavFilter = false;
+                if (!s_musicFavFilter) ImGui::PopStyleColor(2);
+
+                GridCell(2, 4);
+                if (s_musicFavFilter) {
+                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.28f, 0.21f, 0.11f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.94f, 0.76f, 0.20f, 1.0f));
+                }
+                if (ImGui::Button(TR("BTN_MUSIC_FAVS"), ImVec2(-FLT_MIN, 26.0f))) s_musicFavFilter = true;
+                if (s_musicFavFilter) ImGui::PopStyleColor(2);
+
+                GridCell(3, 4);
+                if (ImGui::Button(TR("BTN_MUSIC_REFRESH"), ImVec2(-FLT_MIN, 26.0f))) {
+                    MusicRefreshLibrary();
+                }
+                ImGui::EndTable();
+            }
+
+            std::string searchLower = s_musicSearch;
+            std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
+
+            std::vector<const MusicTrackInfo*> filtered;
+            filtered.reserve(mSnap.tracks.size());
+            for (const auto& tr : mSnap.tracks) {
+                if (s_musicFavFilter && !tr.isFavorite) continue;
+                if (!searchLower.empty()) {
+                    std::string dn = tr.displayName;
+                    std::transform(dn.begin(), dn.end(), dn.begin(), ::tolower);
+                    std::string rn = tr.rawName;
+                    std::transform(rn.begin(), rn.end(), rn.begin(), ::tolower);
+                    if (dn.find(searchLower) == std::string::npos && rn.find(searchLower) == std::string::npos) continue;
+                }
+                filtered.push_back(&tr);
+            }
+
+            DrawAlignedText(ImVec4(0.68f, 0.64f, 0.56f, 1.0f), TR_FMT("LBL_MUSIC_COUNT_FMT", (int)filtered.size(), (int)mSnap.tracks.size()).c_str());
+
+            float listH = ImGui::GetContentRegionAvail().y - 6.0f;
+            if (listH < 180.0f * scale) listH = 180.0f * scale;
+            ImGui::BeginChild("MusicTrackList", ImVec2(0, listH), true);
+            {
+                for (const MusicTrackInfo* tr : filtered) {
+                    ImGui::PushID(tr->index);
+                    bool isCur = (tr->index == mSnap.currentIndex);
+                    char durBuf[16] = "--:--";
+                    if (tr->durationSec > 0.1f) FormatTimeMMSS(tr->durationSec, durBuf, sizeof(durBuf));
+
+                    std::string rowLbl;
+                    if (isCur) rowLbl = mSnap.isPaused ? "[||] " : "[> ] ";
+                    else       rowLbl = "     ";
+                    rowLbl += tr->displayName;
+                    if (tr->category == "Special") rowLbl += "  [Special]";
+
+                    float availW = ImGui::GetContentRegionAvail().x;
+                    float durW = ImGui::CalcTextSize("00:00").x;
+                    float favBtnW = std::max(36.0f * scale, ImGui::CalcTextSize("[*]").x + 14.0f * scale);
+                    float btnW = std::max(80.0f * scale, availW - durW - favBtnW - 22.0f * scale);
+
+                    if (isCur) {
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.28f, 0.21f, 0.11f, 0.95f));
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.98f, 0.86f, 0.35f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.94f, 0.75f, 0.20f, 0.85f));
+                    } else {
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.14f, 0.11f, 0.08f, 0.80f));
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.86f, 0.82f, 0.74f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.30f, 0.24f, 0.16f, 0.35f));
+                    }
+                    if (ImGui::Button(rowLbl.c_str(), ImVec2(btnW, 26.0f))) {
+                        MusicPlayIndex(tr->index);
+                    }
+                    ImGui::PopStyleColor(3);
+
+                    ImGui::SameLine();
+                    ImGui::TextColored(ImVec4(0.65f, 0.62f, 0.55f, 1.0f), "%s", durBuf);
+                    ImGui::SameLine();
+                    ImGui::PushStyleColor(ImGuiCol_Text, tr->isFavorite ? ImVec4(0.98f, 0.82f, 0.22f, 1.0f) : ImVec4(0.55f, 0.52f, 0.46f, 1.0f));
+                    if (ImGui::Button(tr->isFavorite ? "[*]" : "[ ]", ImVec2(favBtnW, 26.0f))) {
+                        MusicToggleFavorite(tr->rawName);
+                    }
+                    ImGui::PopStyleColor();
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndChild();
+        }
+#endif
+
+        // ── SETTINGS ─────────────────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_SETTINGS) {
+            DrawTabHeadline(TR("HL_TAB_SETTINGS"), TR("SUB_TAB_SETTINGS"));
+
             DrawSectionHeader(TR("SEC_LANGUAGE"));
             int langIdx = (int)g_config.language;
-            if (ImGui::RadioButton("English", &langIdx, 0)) {
-                g_config.language = Lang::English;
-                SetLanguage(Lang::English);
-                LogAction("Language", LogType::Info, "Language switched to English");
-                SaveConfig();
-            }
-            ImGui::SameLine(100);
-            if (ImGui::RadioButton("简体中文", &langIdx, 1)) {
-                g_config.language = Lang::Chinese;
-                SetLanguage(Lang::Chinese);
-                LogAction("Language", LogType::Info, "Language switched to Simplified Chinese (简体中文)");
-                SaveConfig();
-            }
-            ImGui::SameLine(210);
-            if (ImGui::RadioButton("한국어", &langIdx, 2)) {
-                g_config.language = Lang::Korean;
-                SetLanguage(Lang::Korean);
-                LogAction("Language", LogType::Info, "Language switched to Korean (한국어)");
-                SaveConfig();
-            }
-            ImGui::SameLine(300);
-            if (ImGui::RadioButton("Español", &langIdx, 3)) {
-                g_config.language = Lang::Spanish;
-                SetLanguage(Lang::Spanish);
-                LogAction("Language", LogType::Info, "Language switched to Spanish (Español)");
-                SaveConfig();
-            }
-            ImGui::SameLine(400);
-            if (ImGui::RadioButton("Deutsch", &langIdx, 4)) {
-                g_config.language = Lang::German;
-                SetLanguage(Lang::German);
-                LogAction("Language", LogType::Info, "Language switched to German (Deutsch)");
-                SaveConfig();
-            }
-            ImGui::SameLine(500);
-            if (ImGui::RadioButton("Français", &langIdx, 5)) {
-                g_config.language = Lang::French;
-                SetLanguage(Lang::French);
-                LogAction("Language", LogType::Info, "Language switched to French (Français)");
-                SaveConfig();
+            static const std::string s_arabicLabel = ShapeDynamic("العربية (Arabic)");
+
+            auto EmitLangToast = [](const char* langNameRaw) {
+                std::string msg = TR_FMT("TOAST_LANG_SET", langNameRaw);
+                AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Info, "%s", msg.c_str());
+            };
+
+            if (BeginGrid("LangGrid", 3)) {
+                GridCell(0, 3);
+                if (RadioButtonSavedInt("English", &langIdx, 0)) {
+                    g_config.language = Lang::English;
+                    SetLanguage(Lang::English);
+                    LogAction("Language", LogType::Info, "Language switched to English");
+                    EmitLangToast("English");
+                    SaveConfig();
+                }
+                GridCell(1, 3);
+                if (RadioButtonSavedInt("简体中文", &langIdx, 1)) {
+                    g_config.language = Lang::Chinese;
+                    SetLanguage(Lang::Chinese);
+                    LogAction("Language", LogType::Info, "Language switched to Simplified Chinese (简体中文)");
+                    EmitLangToast("简体中文");
+                    SaveConfig();
+                }
+                GridCell(2, 3);
+                if (RadioButtonSavedInt("한국어", &langIdx, 2)) {
+                    g_config.language = Lang::Korean;
+                    SetLanguage(Lang::Korean);
+                    LogAction("Language", LogType::Info, "Language switched to Korean (한국어)");
+                    EmitLangToast("한국어");
+                    SaveConfig();
+                }
+
+                GridCell(0, 3);
+                if (RadioButtonSavedInt("Español", &langIdx, 3)) {
+                    g_config.language = Lang::Spanish;
+                    SetLanguage(Lang::Spanish);
+                    LogAction("Language", LogType::Info, "Language switched to Spanish (Español)");
+                    EmitLangToast("Español");
+                    SaveConfig();
+                }
+                GridCell(1, 3);
+                if (RadioButtonSavedInt("Deutsch", &langIdx, 4)) {
+                    g_config.language = Lang::German;
+                    SetLanguage(Lang::German);
+                    LogAction("Language", LogType::Info, "Language switched to German (Deutsch)");
+                    EmitLangToast("Deutsch");
+                    SaveConfig();
+                }
+                GridCell(2, 3);
+                if (RadioButtonSavedInt("Français", &langIdx, 5)) {
+                    g_config.language = Lang::French;
+                    SetLanguage(Lang::French);
+                    LogAction("Language", LogType::Info, "Language switched to French (Français)");
+                    EmitLangToast("Français");
+                    SaveConfig();
+                }
+
+                GridCell(0, 3);
+                if (RadioButtonSavedInt(s_arabicLabel.c_str(), &langIdx, 6)) {
+                    g_config.language = Lang::Arabic;
+                    SetLanguage(Lang::Arabic);
+                    LogAction("Language", LogType::Info, "Language switched to Arabic (العربية)");
+                    EmitLangToast("العربية (Arabic)");
+                    SaveConfig();
+                }
+                ImGui::EndTable();
             }
 
             DrawSectionHeader(TR("SEC_MODULES"));
-            if (ImGui::Checkbox(TR("CHK_MINIMAP"), &g_config.enableMinimap)) {
-                LogAction("Modules", LogType::Action, "Minimap %s", g_config.enableMinimap ? "ENABLED" : "DISABLED");
+            if (BeginGrid("SettingsMod", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_MINIMAP"), &g_config.enableMinimap)) {
+                    LogAction("Modules", LogType::Action, "Minimap %s", g_config.enableMinimap ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_MINIMAP", g_config.enableMinimap);
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_STAMINA_BAR"), &g_config.enableStaminaBar)) {
+                    LogAction("Modules", LogType::Action, "Stamina Bar %s", g_config.enableStaminaBar ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_STAMINA_BAR", g_config.enableStaminaBar);
+                    SaveConfig();
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_HOTKEYS"), &g_config.enableHotkeys)) {
+                    LogAction("Modules", LogType::Action, "Hotkeys %s", g_config.enableHotkeys ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_HOTKEYS", g_config.enableHotkeys);
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_BOLD_FONT"), &g_config.boldFont)) {
+                    LogAction("Display", LogType::Info, "Bolder text font %s", g_config.boldFont ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_BOLD_FONT", g_config.boldFont);
+                    SaveConfig();
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_NOTIFICATIONS"), &g_config.showNotifications)) {
+                    LogAction("Modules", LogType::Action, "On-screen notifications %s", g_config.showNotifications ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_NOTIFICATIONS", g_config.showNotifications);
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_PERSIST_SETTINGS"), &g_config.persistAcrossCampaigns)) {
+                    LogAction("Settings", LogType::Action, "Save mod options across campaigns %s", g_config.persistAcrossCampaigns ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_PERSIST_SETTINGS", g_config.persistAcrossCampaigns);
+                    SaveConfig();
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_TOP_BAR_HUD"), &g_config.showTopBarHud)) {
+                    LogAction("Modules", LogType::Action, "Top-Center HUD %s", g_config.showTopBarHud ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_TOP_BAR_HUD", g_config.showTopBarHud);
+                    SaveConfig();
+                }
+                ImGui::EndTable();
             }
-            ImGui::SameLine(180);
-            if (ImGui::Checkbox(TR("CHK_STAMINA_BAR"), &g_config.enableStaminaBar)) {
-                LogAction("Modules", LogType::Action, "Stamina Bar %s", g_config.enableStaminaBar ? "ENABLED" : "DISABLED");
+
+            DrawSectionHeader(TR("SEC_HOTKEYS"));
+            const char* menuKeyNames[] = { "F1", "F2", "F3", "F5", "F7", "F8", "F9", "F10", "F11", "Insert", "Home" };
+            const int menuKeyCodes[]   = { VK_F1, VK_F2, VK_F3, VK_F5, VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, VK_INSERT, VK_HOME };
+            int curMenuKeyIdx = 0;
+            for (int k = 0; k < 11; k++) {
+                if (menuKeyCodes[k] == g_config.menuKey) { curMenuKeyIdx = k; break; }
             }
-            ImGui::SameLine(360);
-            if (ImGui::Checkbox(TR("CHK_HOTKEYS"), &g_config.enableHotkeys)) {
-                LogAction("Modules", LogType::Action, "Hotkeys %s", g_config.enableHotkeys ? "ENABLED" : "DISABLED");
-            }
-            ImGui::SameLine(520);
-            if (ImGui::Checkbox(TR("CHK_BOLD_FONT"), &g_config.boldFont)) {
-                LogAction("Display", LogType::Info, "Bolder text font %s", g_config.boldFont ? "ENABLED" : "DISABLED");
+            if (DrawLabeledCombo("##MenuKeyCombo", "LBL_MENU_KEY", &curMenuKeyIdx, menuKeyNames, 11, 130.0f * scale)) {
+                g_config.menuKey = menuKeyCodes[curMenuKeyIdx];
                 SaveConfig();
             }
 
-            DrawSectionHeader(TR("SEC_DISPLAY"));
-            if (ImGui::SliderFloat(TR("SLD_UI_SCALE"), &g_config.uiScale, 1.0f, 2.5f, "%.2fx")) {
+            ImGui::Spacing();
+            const char* topBarKeyNames[] = { TR("KEY_F4_SYNC"), "F5", "F6", "F7", "F8", "F9", "F10", "F11", TR("KEY_NONE_OPT") };
+            const int topBarKeyCodes[]   = { VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, 0 };
+            int curTopBarKeyIdx = 1;
+            for (int k = 0; k < 9; k++) {
+                if (topBarKeyCodes[k] == g_config.topBarKey) { curTopBarKeyIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##TopBarKeyCombo", "LBL_TOP_BAR_KEY", &curTopBarKeyIdx, topBarKeyNames, 9, 175.0f * scale)) {
+                g_config.topBarKey = topBarKeyCodes[curTopBarKeyIdx];
                 SaveConfig();
             }
-            if (ImGui::SliderFloat(TR("SLD_HUD_ALPHA"), &g_config.monitorBgAlpha, 0.20f, 1.0f, "%.2f")) {
+
+            ImGui::Spacing();
+            const char* dropCoinKeyNames[] = { "C", "V", "B", "X", "1" };
+            const int dropCoinKeyCodes[]   = { 'C', 'V', 'B', 'X', '1' };
+            int curCoinKeyIdx = 0;
+            for (int k = 0; k < 5; k++) {
+                if (dropCoinKeyCodes[k] == g_config.dropCoinsKey) { curCoinKeyIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##DropCoinKeyCombo", "LBL_DROP_COIN_KEY", &curCoinKeyIdx, dropCoinKeyNames, 5, 100.0f * scale)) {
+                g_config.dropCoinsKey = dropCoinKeyCodes[curCoinKeyIdx];
                 SaveConfig();
+            }
+            SliderIntSaved(TR("SLD_DROP_COIN_AMT"), &g_config.dropCoinCount, 1, 50, 10);
+
+            ImGui::Spacing();
+            const char* dropGemKeyNames[] = { "G", "H", "J", "Z", "2" };
+            const int dropGemKeyCodes[]   = { 'G', 'H', 'J', 'Z', '2' };
+            int curGemKeyIdx = 0;
+            for (int k = 0; k < 5; k++) {
+                if (dropGemKeyCodes[k] == g_config.dropGemsKey) { curGemKeyIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##DropGemKeyCombo", "LBL_DROP_GEM_KEY", &curGemKeyIdx, dropGemKeyNames, 5, 100.0f * scale)) {
+                g_config.dropGemsKey = dropGemKeyCodes[curGemKeyIdx];
+                SaveConfig();
+            }
+            SliderIntSaved(TR("SLD_DROP_GEM_AMT"), &g_config.dropGemCount, 1, 10, 2);
+
+            ImGui::Spacing();
+            const char* cutTreeKeyNames[] = { "T", "K", "L", "Y", "U", TR("KEY_NONE_OPT") };
+            const int cutTreeKeyCodes[]   = { 'T', 'K', 'L', 'Y', 'U', 0 };
+            int curCutTreeIdx = 0;
+            for (int k = 0; k < 6; k++) {
+                if (cutTreeKeyCodes[k] == g_config.cutTreesKey) { curCutTreeIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##CutTreesKeyCombo", "LBL_CUT_TREES_KEY", &curCutTreeIdx, cutTreeKeyNames, 6, 130.0f * scale)) {
+                g_config.cutTreesKey = cutTreeKeyCodes[curCutTreeIdx];
+                SaveConfig();
+            }
+
+            ImGui::Spacing();
+            const char* autoChopKeyNames[] = { TR("KEY_NONE_OPT"), "Y", "K", "L", "U", "F6", "F7" };
+            const int autoChopKeyCodes[]   = { 0, 'Y', 'K', 'L', 'U', VK_F6, VK_F7 };
+            int curAutoChopIdx = 0;
+            for (int k = 0; k < 7; k++) {
+                if (autoChopKeyCodes[k] == g_config.autoChopKey) { curAutoChopIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##AutoChopKeyCombo", "LBL_AUTO_CHOP_KEY", &curAutoChopIdx, autoChopKeyNames, 7, 130.0f * scale)) {
+                g_config.autoChopKey = autoChopKeyCodes[curAutoChopIdx];
+                SaveConfig();
+            }
+
+#if KE_ENABLE_MUSIC_HUB
+            ImGui::Spacing();
+            const char* musicPPKeyNames[] = { TR("KEY_NONE_OPT"), "Media Play/Pause", "P", "F8", "F9", "F10" };
+            const int musicPPKeyCodes[]   = { 0, VK_MEDIA_PLAY_PAUSE, 'P', VK_F8, VK_F9, VK_F10 };
+            int curMusicPPIdx = 0;
+            for (int k = 0; k < 6; k++) {
+                if (musicPPKeyCodes[k] == g_config.musicPlayPauseKey) { curMusicPPIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##MusicPPKeyCombo", "LBL_MUSIC_PLAY_KEY", &curMusicPPIdx, musicPPKeyNames, 6, 155.0f * scale)) {
+                g_config.musicPlayPauseKey = musicPPKeyCodes[curMusicPPIdx];
+                SaveConfig();
+            }
+
+            ImGui::Spacing();
+            const char* musicNextKeyNames[] = { TR("KEY_NONE_OPT"), "Media Next", "O", "F9", "F10", "F11" };
+            const int musicNextKeyCodes[]   = { 0, VK_MEDIA_NEXT_TRACK, 'O', VK_F9, VK_F10, VK_F11 };
+            int curMusicNextIdx = 0;
+            for (int k = 0; k < 6; k++) {
+                if (musicNextKeyCodes[k] == g_config.musicNextKey) { curMusicNextIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##MusicNextKeyCombo", "LBL_MUSIC_NEXT_KEY", &curMusicNextIdx, musicNextKeyNames, 6, 155.0f * scale)) {
+                g_config.musicNextKey = musicNextKeyCodes[curMusicNextIdx];
+                SaveConfig();
+            }
+#endif
+
+            DrawSectionHeader(TR("SEC_DISPLAY"));
+            SliderFloatSaved(TR("SLD_UI_SCALE"), &g_config.uiScale, 1.0f, 2.5f, "%.2fx", 1.0f);
+            SliderFloatSaved(TR("SLD_FONT_SCALE"), &g_config.fontScale, 0.75f, 2.0f, "%.2fx", 1.0f);
+            SliderFloatSaved(TR("SLD_TOP_BAR_ALPHA"), &g_config.topBarAlpha, 0.00f, 0.95f, "%.2f", 0.35f);
+
+            DrawSectionHeader(TR("SEC_UPDATES"));
+            UpdateInfo upd = GetUpdateInfoCopy();
+            DrawAlignedText(ImVec4(0.85f, 0.85f, 0.85f, 1.0f), TR_FMT("UPD_CURRENT_FMT", upd.currentVersion.c_str()).c_str());
+
+            ImVec4 stCol(0.75f, 0.75f, 0.75f, 1.0f);
+            std::string stLine;
+            switch (upd.state) {
+                case UpdateState::Checking:
+                    stCol = ImVec4(0.95f, 0.80f, 0.25f, 1.0f);
+                    stLine = TR("UPD_STATUS_CHECKING");
+                    break;
+                case UpdateState::UpToDate:
+                    stCol = ImVec4(0.45f, 0.90f, 0.55f, 1.0f);
+                    stLine = TR("UPD_STATUS_UPTODATE");
+                    break;
+                case UpdateState::UpdateAvailable:
+                    stCol = ImVec4(0.98f, 0.82f, 0.28f, 1.0f);
+                    stLine = TR_FMT("UPD_STATUS_AVAIL_FMT", upd.latestTag.c_str());
+                    break;
+                case UpdateState::Downloading:
+                    stCol = ImVec4(0.45f, 0.85f, 1.0f, 1.0f);
+                    stLine = TR_FMT("UPD_STATUS_DOWNLOADING_FMT", upd.downloadPercent);
+                    break;
+                case UpdateState::Installing:
+                    stCol = ImVec4(0.45f, 0.85f, 1.0f, 1.0f);
+                    stLine = TR("UPD_STATUS_INSTALLING");
+                    break;
+                case UpdateState::InstalledPendingRestart:
+                    stCol = ImVec4(0.35f, 0.95f, 0.45f, 1.0f);
+                    stLine = TR_FMT("UPD_STATUS_RESTART_FMT", upd.latestTag.c_str());
+                    break;
+                case UpdateState::Error:
+                    stCol = ImVec4(0.95f, 0.40f, 0.40f, 1.0f);
+                    stLine = TR_FMT("UPD_STATUS_ERROR_FMT", upd.errorDetail.empty() ? "unknown" : upd.errorDetail.c_str());
+                    break;
+                default:
+                    stLine = TR("UPD_STATUS_IDLE");
+                    break;
+            }
+            DrawAlignedText(stCol, stLine.c_str());
+            ImGui::Spacing();
+
+            if (BeginGrid("UpdateOpts", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_UPDATE_STARTUP"), &g_config.checkUpdatesOnStartup)) {
+                    SaveConfig();
+                    ToastToggle("CHK_UPDATE_STARTUP", g_config.checkUpdatesOnStartup);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_UPDATE_AUTO"), &g_config.autoInstallUpdates)) {
+                    SaveConfig();
+                    ToastToggle("CHK_UPDATE_AUTO", g_config.autoInstallUpdates);
+                }
+                ImGui::EndTable();
+            }
+
+            bool isUpdBusy = (upd.state == UpdateState::Checking || upd.state == UpdateState::Downloading || upd.state == UpdateState::Installing);
+            bool disableCheck = isUpdBusy || (upd.state == UpdateState::InstalledPendingRestart);
+            bool canInstall = (upd.state == UpdateState::UpdateAvailable && !upd.downloadUrl.empty());
+            if (BeginGrid("UpdateBtns", 3)) {
+                GridCell(0, 3);
+                if (disableCheck) ImGui::BeginDisabled(true);
+                if (ImGui::Button(TR("BTN_CHECK_UPDATES"), ImVec2(-FLT_MIN, 32))) {
+                    CheckForUpdatesAsync(false);
+                }
+                if (disableCheck) ImGui::EndDisabled();
+
+                GridCell(1, 3);
+                if (!canInstall) ImGui::BeginDisabled(true);
+                if (ImGui::Button(TR("BTN_INSTALL_UPDATE"), ImVec2(-FLT_MIN, 32))) {
+                    DownloadAndInstallUpdateAsync();
+                }
+                if (!canInstall) ImGui::EndDisabled();
+
+                GridCell(2, 3);
+                if (ImGui::Button(TR("BTN_OPEN_RELEASES"), ImVec2(-FLT_MIN, 32))) {
+                    OpenReleasesPageInBrowser();
+                }
+                ImGui::EndTable();
             }
 
             DrawSectionHeader(TR("SEC_SAVE_LOAD"));
-            if (ImGui::Button(TR("BTN_SAVE_CONFIG"), ImVec2(200, 36))) SaveConfig();
-            ImGui::SameLine();
-            if (ImGui::Button(TR("BTN_LOAD_CONFIG"), ImVec2(200, 36))) LoadConfig();
+            if (BeginGrid("ConfigBtns", 2)) {
+                GridCell(0, 2);
+                if (ImGui::Button(TR("BTN_SAVE_CONFIG"), ImVec2(-FLT_MIN, 36))) {
+                    SaveConfig(true);
+                    AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Success, "%s", TR_RAW("TOAST_CONFIG_SAVED"));
+                }
+                GridCell(1, 2);
+                if (ImGui::Button(TR("BTN_LOAD_CONFIG"), ImVec2(-FLT_MIN, 36))) {
+                    LoadConfig();
+#if KE_ENABLE_MUSIC_HUB
+                    SyncMusicSettingsOnMainThread();
+#endif
+                    AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Info, "%s", TR_RAW("TOAST_CONFIG_LOADED"));
+                }
+                ImGui::EndTable();
+            }
         }
 
-        // ── TAB 7: LIVE ACTION LOGS ──────────────────────────────────────
-        else if (s_activeTab == 7) {
-            DrawSectionHeader("LIVE MOD & ACTION LOGS");
+        // ── LIVE ACTION LOGS ─────────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_LOGS) {
+            DrawTabHeadline(TR("HL_TAB_LOGS"), TR("SUB_TAB_LOGS"));
+
+            DrawSectionHeader(TR("SEC_LIVE_LOGS"));
 
             static bool s_autoScroll = true;
+            static int s_logLevelFilter = 0; // 0=All, 1=Action, 2=Success, 3=Error, 4=Verbose
             static char s_filter[64] = "";
 
-            ImGui::Checkbox("Auto-Scroll", &s_autoScroll);
-            ImGui::SameLine();
-            if (ImGui::Button("Clear Logs", ImVec2(100, 26))) {
-                ClearLogBuffer();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Copy All to Clipboard", ImVec2(180, 26))) {
-                std::vector<LogMessage> logs = GetLogBufferCopy();
-                std::string fullText;
-                for (const auto& entry : logs) {
-                    fullText += "[";
-                    fullText += entry.time;
-                    fullText += "] ";
-                    fullText += entry.text;
-                    fullText += "\r\n";
+            if (BeginGrid("LogCtrlTop", 3)) {
+                GridCell(0, 3);
+                CheckboxSaved(TR("CHK_AUTO_SCROLL"), &s_autoScroll);
+                GridCell(1, 3);
+                if (CheckboxSaved(TR("CHK_VERBOSE_LOGS"), &g_config.verboseLogs)) {
+                    SaveConfig();
+                    LogVerbose("LOG", "Detailed menu runtime logging enabled");
                 }
-                ImGui::SetClipboardText(fullText.c_str());
+                GridCell(2, 3);
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::InputTextWithHint("##LogFilter", TR("HNT_FILTER"), s_filter, sizeof(s_filter));
+                ImGui::EndTable();
             }
-            ImGui::SameLine();
-            if (ImGui::Button("Open Log File", ImVec2(130, 26))) {
-                ShellExecuteA(NULL, "open", GetLogFilePath(), NULL, NULL, SW_SHOWNORMAL);
+            if (BeginGrid("LogLevelPills", 5)) {
+                const char* fltKeys[] = { "LOG_FLT_ALL", "LOG_FLT_ACTION", "LOG_FLT_SUCCESS", "LOG_FLT_ERROR", "LOG_FLT_VERBOSE" };
+                for (int i = 0; i < 5; i++) {
+                    GridCell(i, 5);
+                    bool act = (s_logLevelFilter == i);
+                    if (act) {
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.28f, 0.21f, 0.12f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.94f, 0.75f, 0.15f, 0.90f));
+                        ImGui::PushStyleColor(ImGuiCol_Text,   ImVec4(0.98f, 0.82f, 0.25f, 1.0f));
+                    }
+                    if (ImGui::Button(TR(fltKeys[i]), ImVec2(-FLT_MIN, 24))) {
+                        s_logLevelFilter = i;
+                    }
+                    if (act) ImGui::PopStyleColor(3);
+                }
+                ImGui::EndTable();
+            }
+            if (BeginGrid("LogCtrlBtns", 3)) {
+                GridCell(0, 3);
+                if (ImGui::Button(TR("BTN_CLEAR_LOGS"), ImVec2(-FLT_MIN, 26))) {
+                    ClearLogBuffer();
+                }
+                GridCell(1, 3);
+                if (ImGui::Button(TR("BTN_COPY_LOGS"), ImVec2(-FLT_MIN, 26))) {
+                    std::vector<LogMessage> logs = GetLogBufferCopy();
+                    std::string fullText;
+                    for (const auto& entry : logs) {
+                        fullText += "[";
+                        fullText += entry.time;
+                        fullText += "] ";
+                        fullText += entry.text;
+                        fullText += "\r\n";
+                    }
+                    ImGui::SetClipboardText(fullText.c_str());
+                }
+                GridCell(2, 3);
+                if (ImGui::Button(TR("BTN_OPEN_LOG_FILE"), ImVec2(-FLT_MIN, 26))) {
+                    ShellExecuteA(NULL, "open", GetLogFilePath(), NULL, NULL, SW_SHOWNORMAL);
+                }
+                ImGui::EndTable();
             }
 
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(140);
-            ImGui::InputTextWithHint("##LogFilter", "Filter...", s_filter, sizeof(s_filter));
-
-            ImGui::Spacing();
+            std::vector<LogMessage> logList = GetLogBufferCopy();
+            int totalEntries = (int)logList.size();
+            int shownEntries = 0;
+            for (const auto& msg : logList) {
+                if (s_logLevelFilter == 1 && msg.type != LogType::Action)  continue;
+                if (s_logLevelFilter == 2 && msg.type != LogType::Success) continue;
+                if (s_logLevelFilter == 3 && msg.type != LogType::Error)   continue;
+                if (s_logLevelFilter == 4 && msg.type != LogType::Verbose) continue;
+                if (s_filter[0] != '\0' && !strstr(msg.text, s_filter) && !strstr(msg.time, s_filter)) continue;
+                shownEntries++;
+            }
+            DrawAlignedText(ImVec4(0.65f, 0.65f, 0.65f, 1.0f), TR_FMT("LOG_COUNT_FMT", shownEntries, totalEntries).c_str());
             ImGui::Separator();
             ImGui::Spacing();
 
             // Render log viewer window
             ImGui::BeginChild("LogViewerScrollingRegion", ImVec2(0, 0), true, ImGuiWindowFlags_HorizontalScrollbar);
 
-            std::vector<LogMessage> logList = GetLogBufferCopy();
             for (const auto& msg : logList) {
+                if (s_logLevelFilter == 1 && msg.type != LogType::Action)  continue;
+                if (s_logLevelFilter == 2 && msg.type != LogType::Success) continue;
+                if (s_logLevelFilter == 3 && msg.type != LogType::Error)   continue;
+                if (s_logLevelFilter == 4 && msg.type != LogType::Verbose) continue;
                 if (s_filter[0] != '\0' && !strstr(msg.text, s_filter) && !strstr(msg.time, s_filter)) {
                     continue;
                 }
@@ -644,11 +2300,16 @@ void RenderModMenu() {
                 } else if (msg.type == LogType::Action) {
                     color = ImVec4(0.95f, 0.80f, 0.25f, 1.0f); // Gold / Yellow
                     badge = "[ACTION]";
+                } else if (msg.type == LogType::Verbose) {
+                    color = ImVec4(0.45f, 0.85f, 1.00f, 1.0f); // Cyan / Detail
+                    badge = "[DETAIL]";
                 }
 
                 ImGui::TextColored(ImVec4(0.55f, 0.55f, 0.55f, 1.0f), "[%s]", msg.time);
                 ImGui::SameLine();
-                ImGui::TextColored(color, "%s %s", badge, msg.text);
+                ImGui::TextColored(color, "%s", badge);
+                ImGui::SameLine();
+                ImGui::TextColored(color, "%s", msg.text);
             }
 
             if (s_autoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {
@@ -659,9 +2320,24 @@ void RenderModMenu() {
         }
 
         ImGui::EndChild();
+    };
+
+        if (IsRTL()) {
+            float avail = ImGui::GetContentRegionAvail().x;
+            float spacing = ImGui::GetStyle().ItemSpacing.x;
+            float contentW = avail - sidebarWidth - spacing;
+            if (contentW < 100.0f) contentW = 100.0f;
+            RenderContent(contentW);
+            ImGui::SameLine();
+            RenderSidebar();
+        } else {
+            RenderSidebar();
+            ImGui::SameLine();
+            RenderContent(0.0f);
+        }
     }
     ImGui::End();
 
     ImGui::PopFont();
-    io.FontGlobalScale = 1.0f;
+    CheckDeferredConfigSave();
 }

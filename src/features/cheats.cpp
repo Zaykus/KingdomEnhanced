@@ -5382,8 +5382,12 @@ void CompleteAndLaunchBoat() {
             void* wp = (offWreck && k) ? *(void**)((char*)k + offWreck) : nullptr;
             if (wp) TryFundWreck(wp);
 
-            // Scan PayableBoat or Payable components in scene if wharf is still missing
+            // Scan Payable components in scene if wharf is still missing
+            // IMPORTANT: Exclude BoatSailPosition (triggers immediate SailAway), BoatSummoningBell (rings bell prematurely / cooldown),
+            // and PayableBoat so Knight boarding & summoning bell stay intact!
             if (cPayable && fn_FindAll) {
+                void* cBell = FindClass("Assembly-CSharp", "", "BoatSummoningBell");
+                void* cPayableBoat = FindClass("Assembly-CSharp", "", "PayableBoat");
                 void* tPayable = il2cpp_type_get_object(il2cpp_class_get_type(cPayable));
                 if (tPayable) {
                     void* arr = fn_FindAll(tPayable, mi_FindAll);
@@ -5393,8 +5397,11 @@ void CompleteAndLaunchBoat() {
                         for (unsigned i = 0; i < n; ++i) {
                             void* item = items[i];
                             if (!item || !IsUnityObjectAlive(item)) continue;
+                            void* itemKlass = *(void**)item;
+                            if (itemKlass && (itemKlass == cBSP || itemKlass == cBell || itemKlass == cPayableBoat)) continue;
                             void* go = fn_get_gameObject ? fn_get_gameObject(item, mi_get_gameObject) : nullptr;
                             std::string goName = SafeGetObjectName(go);
+                            if (goName.find("sail") != std::string::npos || goName.find("bell") != std::string::npos) continue;
                             if (goName.find("boat") != std::string::npos ||
                                 goName.find("wreck") != std::string::npos ||
                                 goName.find("wharf") != std::string::npos ||

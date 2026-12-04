@@ -72,8 +72,6 @@ static int hk_il2cpp_init(const char* name) {
     return r;
 }
 
-typedef HMODULE (WINAPI *t_LoadLibraryExW)(LPCWSTR, HANDLE, DWORD);
-static t_LoadLibraryExW o_LoadLibraryExW = nullptr;
 static volatile LONG g_initHooked = 0;
 
 static void TryHookInit(HMODULE ga) {
@@ -86,19 +84,10 @@ static void TryHookInit(HMODULE ga) {
     }
 }
 
-static HMODULE WINAPI hk_LoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags) {
-    HMODULE h = o_LoadLibraryExW(name, file, flags);
-    if (h && name && !g_initHooked && wcsstr(name, L"GameAssembly")) {
-        Log("GameAssembly.dll loaded via LoadLibraryExW");
-        TryHookInit(h);
-    }
-    return h;
-}
-
 static DWORD WINAPI WatchdogThread(LPVOID) {
     DWORD seen = 0;
-    for (int i = 0; i < 300 && !g_resolved; i++) {
-        Sleep(1000);
+    DWORD start = GetTickCount();
+    while (!g_resolved && (GetTickCount() - start) < 300000) {
         HMODULE ga = GetModuleHandleA("GameAssembly.dll");
         if (!seen && ga) {
             seen = GetTickCount();
@@ -110,6 +99,7 @@ static DWORD WINAPI WatchdogThread(LPVOID) {
             Resolve();
             break;
         }
+        Sleep(!seen && (GetTickCount() - start) < 15000 ? 25 : 500);
     }
     // Prevent thread termination while attached to IL2CPP GC, but exit cleanly on shutdown
     extern volatile bool g_isExiting;
@@ -149,9 +139,8 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpReserved) {
     Log("Kingdom Enhanced v%s (%s) injected into %s (PID %lu)", MOD_VERSION_STR, KE_CHANNEL_NAME, exeName, GetCurrentProcessId());
 #endif
     
-    // Load config from KingdomEnhanced.ini and remove any previous update backup
+    // Load config from KingdomEnhanced.ini
     LoadConfig();
-    CleanupOldUpdateBinary();
 
     if (MH_Initialize() != MH_OK) {
         Log("MH_Initialize failed!");
@@ -163,16 +152,6 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID lpReserved) {
     HMODULE ga = GetModuleHandleA("GameAssembly.dll");
     if (ga) {
         TryHookInit(ga);
-        return TRUE;
-    }
-
-
-    HMODULE kb = GetModuleHandleA("kernelbase.dll");
-    void* pLL = kb ? (void*)GetProcAddress(kb, "LoadLibraryExW") : nullptr;
-    if (pLL && MH_CreateHook(pLL, (void*)hk_LoadLibraryExW, (void**)&o_LoadLibraryExW) == MH_OK && MH_EnableHook(pLL) == MH_OK) {
-        Log("Waiting for GameAssembly.dll via LoadLibraryExW hook...");
-    } else {
-        Log("LoadLibraryExW hook failed; watchdog will handle resolution.");
     }
 
     return TRUE;

@@ -2,7 +2,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.7.2--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
+[![Release](https://img.shields.io/badge/Release-v0.7.3--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DirectX%2011%20%2F%2012)-blue.svg)](#)
 [![Unity Engine](https://img.shields.io/badge/Unity-IL2CPP%2064--bit-lightgrey.svg)](#)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Educational-green.svg)](#legal-disclaimer--eula-compliance)
@@ -21,20 +21,18 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 <div align="center">
 
-## What's New in v0.7.2-alpha
+## What's New in v0.7.3-alpha
 
 </div>
 
-This release debuts the **Royal Music Hub**, hardens **DirectX 11 overlay rendering**, and builds on full **Pharaoh Lands DLC (v2.4.6+)** compatibility:
+This release adds **1 Coin Everything**, splits Vagrant and Merchant camp protection, removes Windows Defender false-positive triggers, and adds **Royal Music Hub** & **DX11** improvements:
 
-- **Royal Music Hub (`[ MUSIC ]` Tab)**: Full in-game soundtrack jukebox with active campaign/biome track browser, live seekbar, transport controls (**Prev / Play / Pause / Stop / Next**), Speed/Pitch control (`0.50x`–`2.00x`), **Repeat Off / One / All / Shuffle**, **Lock Track**, persistent **Favorites** playlist, **Music-Only Mode** (mute game SFX while keeping music playing), smooth crossfades, song toasts, and configurable **Play/Pause** & **Next Track** hotkeys.
-- **DirectX 11 Overlay Hardening**: Added `IDXGISwapChain1::Present1` hooking, `*_TYPELESS`/sRGB/MSAA RTV fallbacks, font atlas GPU texture-size cap, GPU predication save/restore, and device-switch recovery for maximum DX11 compatibility.
-- **GitHub Releases Auto-Updater & Detailed Logs**: Built-in update checker in Settings with one-click download/install, plus optional **Detailed Runtime Logs (Menu Only)** with category filter pills (`All`, `Action`, `Success`, `Error`, `Detail`).
-- **Instant Top Island Map & Clear Forest Protection**: Newly built walls, farmhouses, citizen houses, and boats/wharves update instantly on the Top Island Map; **Clear Forest Near Walls** now protects Merchant & Vagrant camps (`6.5m` safety radius + Lab toggle) without falsely blocking Hermit Cabins.
-- **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**:
-  - **4 Pharaoh Divine Weapons** (Staff of Ra, Book of the Dead, Flail of Anubis, Scepter of Khonsu), **7 Pharaoh Lands Mounts**, **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, and **Lurkers**.
-  - **Cut Selected Trees (`T`) & Auto-Chop Selected Trees**, **Mount Ability No Cooldown**, **Drop Scythe / Javelin / Papyrus**, and **Clear Weather** sandstorm suppression.
-  - **Full 7-Language Localization**: Complete EN / ZH / KO / ES / DE / FR / AR translations (including RTL Arabic shaping).
+- **1 Coin Everything (`Cheats -> Economy`)**: Toggle so every coin-based payable in the kingdom costs just 1 coin (without touching Gem unlocks or permanently altering save prices).
+- **Antivirus False-Positive Fix & Open Source CI**: Replaced binary auto-downloading/PowerShell extraction with a clean read-only GitHub release notifier + Releases button and removed the `LoadLibraryExW` hook so Windows Defender scans cleanly; added `.github/workflows/build.yml` so anyone can verify builds directly from source.
+- **Merchant House Map & Camp Protection Fixes**: Properly labels **Merchant House** on the Top Island Map (no longer misidentified as a Campfire/Camp), splits **Protect Vagrant Camps** and **Protect Merchant Camp** into separate Lab checkboxes, and enables **Drop Pike** in Dead Lands and Pharaoh Lands.
+- **Pause Menu & Session Stability**: Fixed pause/unpause falsely re-triggering `"Biome X session loaded"` toasts, guarded Spacebar boulder launches in menus, and ensured pause menu input stays responsive.
+- **Royal Music Hub (`[ MUSIC ]` Tab) & DX11 Overlay Hardening**: Full in-game soundtrack jukebox (live seekbar, speed/pitch, Repeat/Shuffle, Lock Track, Favorites, Music-Only SFX mute, media hotkeys) plus hardened DX11 `Present1`, RTV, and font atlas support.
+- **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**: All 4 Pharaoh Divine Weapons, 7 Pharaoh Lands Mounts, Javelin Throwers, Demolisher Hermit, Cut Selected Trees (`T`), Auto-Chop, and complete 7-language localization (including RTL Arabic).
 
 ---
 
@@ -123,7 +121,7 @@ This release debuts the **Royal Music Hub**, hardens **DirectX 11 overlay render
 
 </div>
 
-1. Download the latest release archive (`KingdomEnhanced-v0.7.2-alpha.zip`).
+1. Download the latest release archive (`KingdomEnhanced-v0.7.3-alpha.zip`).
 2. Extract the archive contents (`version.dll` and `README.txt`).
 3. Move `version.dll` directly into your Kingdom Two Crowns game folder (the directory containing `KingdomTwoCrowns.exe`):
    - *Example Steam path*: `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
@@ -182,6 +180,9 @@ SpeedMultiplier=2.00
 
 #### Q: The mod loads in `KingdomEnhanced.log` and hotkeys work, but the overlay/menu is not visible on screen. How do I fix it?
 **A:** Overlay tools such as **RivaTuner Statistics Server (RTSS)** / **MSI Afterburner** can conflict with the DirectX overlay hook. Open **RivaTuner Statistics Server**, add `KingdomTwoCrowns.exe`, and set **Application Detection Level** to **None**.
+
+#### Q: Why does Windows Defender / my antivirus sometimes warn about `version.dll`?
+**A:** `version.dll` is an unsigned native C++ proxy DLL that hooks DirectX and Unity IL2CPP memory, so automated machine-learning scanners can occasionally false-flag new builds right after upload. The entire mod is **100% open source** on GitHub (and built transparently via GitHub Actions `build.yml`) so anyone can inspect the code or compile it from source. Starting in `v0.7.3-alpha`, the built-in update checker is strictly read-only (no binary downloading or external extractors) so Windows Defender scans it cleanly.
 
 ---
 

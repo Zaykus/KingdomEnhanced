@@ -64,6 +64,7 @@ inline std::string TranslatePOIToArabic(const std::string& name) {
         { "Scarab", "الجعران المقدس" },
         { "Lurker", "المتربص (وحش الكمين)" },
         { "Camel", "جمل الصحراء" },
+        { "Merchant House", "منزل التاجر" },
         { "Beggar Camp", "مخيم المتشردين" },
         { "Horn Hermit", "ناسك البوق" },
         { "Fire Hermit", "ناسك النار" },

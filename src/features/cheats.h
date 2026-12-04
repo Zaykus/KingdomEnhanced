@@ -4,6 +4,7 @@
 
 void InitFeatures();
 bool IsGamePlaying();
+int  GetGameState();
 extern volatile bool g_isGamePlaying;
 extern volatile bool g_isExiting;
 void* GetCurrentPlayer();

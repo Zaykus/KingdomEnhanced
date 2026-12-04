@@ -717,16 +717,23 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
         return;
     }
 
+    int gameState = GetGameState();
     if (!IsGamePlaying()) {
-        if (g_isGamePlaying) {
+        // Game.State: Menu = 4 (in-game pause menu), SailingAway = 32, WaitingForP2 = 2048, SelectingP2Appearance = 4096.
+        // Only mark s_exitedToMenu when actually leaving gameplay (Loading=0, Intro=1, Quitting=512, or no Game instance),
+        // NOT when opening the in-game pause menu!
+        bool isPauseOrTransient = (gameState == 4 || gameState == 32 || gameState == 2048 || gameState == 4096);
+        if (g_isGamePlaying && !isPauseOrTransient) {
             s_exitedToMenu = true;
         }
         g_isGamePlaying = false;
-        g_currentPlayer = nullptr;
-        g_playerMovers[0] = nullptr;
-        g_playerMovers[1] = nullptr;
-        g_playerFootMover = nullptr;
-        g_playerSteedMover = nullptr;
+        if (!isPauseOrTransient) {
+            g_currentPlayer = nullptr;
+            g_playerMovers[0] = nullptr;
+            g_playerMovers[1] = nullptr;
+            g_playerFootMover = nullptr;
+            g_playerSteedMover = nullptr;
+        }
 #if KE_ENABLE_MUSIC_HUB
         UpdateMusicPlayer();
 #endif
@@ -1249,6 +1256,51 @@ static bool hk_SteedAbilityIsReady(void* self, const void* mi) {
     return o_SteedAbilityIsReady ? o_SteedAbilityIsReady(self, mi) : false;
 }
 
+typedef int  (*t_PayableGetPlayerPrice)(void* self, void* player, const void* mi);
+typedef void (*t_PayableSelect)(void* self, void* player, const void* mi);
+static t_PayableGetPlayerPrice o_PayableGetPlayerPrice = nullptr;
+static t_PayableSelect         o_PayableSelect         = nullptr;
+static void*  s_cPayable            = nullptr;
+static size_t s_off_payablePrice    = 0;
+static size_t s_off_payableCurrency = 0;
+
+static inline bool IsPayableInstance(void* self) {
+    if (!self || !s_cPayable || !il2cpp_class_get_parent) return false;
+    void* klass = *(void**)self;
+    for (int depth = 0; klass && depth < 16; depth++) {
+        if (klass == s_cPayable) return true;
+        klass = il2cpp_class_get_parent(klass);
+    }
+    return false;
+}
+
+static inline bool IsOneCoinEligiblePayable(void* self) {
+    if (!g_config.oneCoinEverything || !g_isGamePlaying || !self || !s_off_payableCurrency) return false;
+    if (!IsPayableInstance(self)) return false;
+    int currency = *(int*)((char*)self + s_off_payableCurrency);
+    return currency == 0; // CurrencyType.Coins == 0
+}
+
+static int hk_PayableGetPlayerPrice(void* self, void* player, const void* mi) {
+    if (IsOneCoinEligiblePayable(self)) return 1;
+    return o_PayableGetPlayerPrice ? o_PayableGetPlayerPrice(self, player, mi) : 1;
+}
+
+static void hk_PayableSelect(void* self, void* player, const void* mi) {
+    if (!o_PayableSelect) return;
+    if (IsOneCoinEligiblePayable(self) && s_off_payablePrice) {
+        int* pPrice = (int*)((char*)self + s_off_payablePrice);
+        int saved = *pPrice;
+        if (saved > 1) {
+            *pPrice = 1;
+            o_PayableSelect(self, player, mi);
+            *pPrice = saved;
+            return;
+        }
+    }
+    o_PayableSelect(self, player, mi);
+}
+
 void InitFeatures() {
     Log("InitFeatures: resolving game classes & methods...");
 
@@ -1379,6 +1431,18 @@ void InitFeatures() {
         Log("InitFeatures: SteedAbility.get_IsAbilityReady hooked");
     }
 
+    void* cPayableHook = FindClass("Assembly-CSharp", "", "Payable");
+    if (cPayableHook) {
+        s_cPayable            = cPayableHook;
+        s_off_payablePrice    = FieldOffset(cPayableHook, "price");
+        s_off_payableCurrency = FieldOffset(cPayableHook, "_currency");
+        // NOTE: Do NOT hook Payable.get_Price (4-byte getter folded by MSVC /OPT:ICF onto unrelated UI/Menu getters!)
+        HookMethod(cPayableHook, "GetPlayerPrice", 1, (void*)hk_PayableGetPlayerPrice, (void**)&o_PayableGetPlayerPrice);
+        HookMethod(cPayableHook, "Select",         1, (void*)hk_PayableSelect,         (void**)&o_PayableSelect);
+        Log("InitFeatures: Payable 1-Coin hooks installed (priceOff=0x%zx curOff=0x%zx)",
+            s_off_payablePrice, s_off_payableCurrency);
+    }
+
     Log("InitFeatures: SpawnCur=%p Drop=%p SpawnGO=%p walletOff=0x%zx moverOff=0x%zx steedOff=0x%zx",
         fn_SpawnCurrency, fn_Drop, fn_SpawnGO, off_wallet, off_playerMover, off_playerSteed);
 
@@ -1442,8 +1506,8 @@ void InitFeatures() {
     Log("InitFeatures: complete!");
 }
 
-bool IsGamePlaying() {
-    if (g_isExiting) return false;
+int GetGameState() {
+    if (g_isExiting) return -1;
 
     static void* s_cMgr = nullptr;
     static void* s_mi_get_Inst = nullptr;
@@ -1467,10 +1531,10 @@ bool IsGamePlaying() {
         s_inited = true;
     }
 
-    if (!s_mi_get_Inst) return true;
+    if (!s_mi_get_Inst) return 2; // fallback Playing if unresolved
     typedef void* (*t_get_Inst)(const void*);
     void* mgr = ((t_get_Inst)MethodPtr(s_mi_get_Inst))(s_mi_get_Inst);
-    if (!mgr || *(void**)((char*)mgr + 0x10) == nullptr) return false;
+    if (!mgr || *(void**)((char*)mgr + 0x10) == nullptr) return -1;
 
     void* game = nullptr;
     if (s_mi_get_game) {
@@ -1480,15 +1544,19 @@ bool IsGamePlaying() {
     if (!game && s_off_game) {
         game = *(void**)((char*)mgr + s_off_game);
     }
-    if (!game || *(void**)((char*)game + 0x10) == nullptr) return false;
+    if (!game || *(void**)((char*)game + 0x10) == nullptr) return -1;
 
     if (s_mi_get_state) {
         typedef int (*t_get_state)(void*, const void*);
-        int state = ((t_get_state)MethodPtr(s_mi_get_state))(game, s_mi_get_state);
-        // Game.State: Playing = 2, NetworkClientPlaying = 64
-        return (state == 2 || state == 64);
+        return ((t_get_state)MethodPtr(s_mi_get_state))(game, s_mi_get_state);
     }
-    return true;
+    return 2;
+}
+
+bool IsGamePlaying() {
+    int state = GetGameState();
+    // Game.State: Playing = 2, NetworkClientPlaying = 64
+    return (state == 2 || state == 64);
 }
 
 void* GetCurrentPlayer() {
@@ -2379,7 +2447,7 @@ static void DoDropTool(const char* toolType) {
         LogAction("DropTool", LogType::Info, "%s", TR_RAW("TOAST_TOOL_BIOME_KATANA"));
         return;
     }
-    if (isPike && activeBiome != 0 && activeBiome != 5) {
+    if (isPike && activeBiome != 0 && activeBiome != 2 && activeBiome != 5 && activeBiome != 6) {
         LogAction("DropTool", LogType::Info, "%s", TR_RAW("TOAST_TOOL_BIOME_PIKE"));
         return;
     }
@@ -5571,9 +5639,9 @@ void ClearForestNearWalls() {
             return;
         }
 
-        // 3. Optionally protect BeggarCamp and MerchantSpawner ONLY (never Hermit Cabin) with tight 6.5f buffer
+        // 3. Optionally protect BeggarCamp and/or MerchantSpawner ONLY (never Hermit Cabin) with tight 6.5f buffer
         std::vector<float> protectedX;
-        if (g_config.protectCampsWhenClearing) {
+        if (g_config.protectCampsWhenClearing || g_config.protectMerchantCamp) {
             auto CollectProtected = [&](void* klass) {
                 if (!klass) return;
                 void* tObj = il2cpp_type_get_object(il2cpp_class_get_type(klass));
@@ -5588,8 +5656,8 @@ void ClearForestNearWalls() {
                     }
                 }
             };
-            CollectProtected(cCamp);
-            CollectProtected(cMerchantSpawner);
+            if (g_config.protectCampsWhenClearing) CollectProtected(cCamp);
+            if (g_config.protectMerchantCamp)      CollectProtected(cMerchantSpawner);
         }
 
         // 4. Collect eligible trees independently for BOTH West and East walls, sorted outward from wall border
@@ -5669,8 +5737,9 @@ void ClearForestNearWalls() {
         FellBatch(leftTrees, false, 20);
         FellBatch(rightTrees, true, 20);
 
-        LogVerbose("FOREST", "ClearForestNearWalls: protect=%s markers=%zu skipped=%d left=%zu right=%zu felled=%d",
+        LogVerbose("FOREST", "ClearForestNearWalls: protectVagrant=%s protectMerchant=%s markers=%zu skipped=%d left=%zu right=%zu felled=%d",
                    g_config.protectCampsWhenClearing ? "ON" : "OFF",
+                   g_config.protectMerchantCamp ? "ON" : "OFF",
                    protectedX.size(), skippedProtected, leftTrees.size(), rightTrees.size(), cleared);
 
         LogType clearType = (cleared > 0) ? LogType::Success : LogType::Info;

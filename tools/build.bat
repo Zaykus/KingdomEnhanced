@@ -2,8 +2,10 @@
 setlocal enabledelayedexpansion
 
 set ROOT=%~dp0..
-set COMPILER_BIN=%ROOT%\tools\w64devkit\bin
+if not defined COMPILER_BIN set COMPILER_BIN=%ROOT%\tools\w64devkit\bin
+if not exist "%COMPILER_BIN%\g++.exe" set COMPILER_BIN=%ROOT%\tools\w64devkit\bin
 if not exist "%COMPILER_BIN%\g++.exe" set COMPILER_BIN=%ROOT%\..\tools\w64devkit\bin
+if not exist "%COMPILER_BIN%\g++.exe" set COMPILER_BIN=C:\msys64\mingw64\bin
 set GXX=%COMPILER_BIN%\g++.exe
 set WINDRES=%COMPILER_BIN%\windres.exe
 

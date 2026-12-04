@@ -416,7 +416,7 @@ static LRESULT CALLBACK hk_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                 Log("Overlay: Top-Center HUD toggled %s", g_config.showTopBarHud ? "ON" : "OFF");
                 EmitHotkeyToggleToast("CHK_TOP_BAR_HUD", g_config.showTopBarHud);
             }
-            if (wParam == VK_SPACE && firstPress && g_config.enableHotkeys && !g_menuVisible) {
+            if (wParam == VK_SPACE && firstPress && g_config.enableHotkeys && !g_menuVisible && g_isGamePlaying) {
                 LaunchBoulder();
             }
         }

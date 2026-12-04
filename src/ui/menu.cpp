@@ -584,16 +584,12 @@ void RenderModMenu() {
         float winWidth = hdrMaxX - hdrMinX;
         const char* credits = "by Zaykus  |  Thanks to Abevol";
         UpdateInfo hdrUpd = GetUpdateInfoCopy();
-        bool showHdrUpd = (hdrUpd.state == UpdateState::UpdateAvailable || hdrUpd.state == UpdateState::InstalledPendingRestart);
+        bool showHdrUpd = (hdrUpd.state == UpdateState::UpdateAvailable);
         std::string hdrUpdText = showHdrUpd ? TR_FMT("BTN_HDR_UPDATE_FMT", hdrUpd.latestTag.c_str()) : "";
         auto DrawHdrUpdPill = [&]() {
             if (!showHdrUpd) return;
-            ImVec4 bg = (hdrUpd.state == UpdateState::InstalledPendingRestart)
-                        ? ImVec4(0.16f, 0.45f, 0.22f, 0.95f)
-                        : ImVec4(0.55f, 0.40f, 0.12f, 0.95f);
-            ImVec4 bd = (hdrUpd.state == UpdateState::InstalledPendingRestart)
-                        ? ImVec4(0.35f, 0.90f, 0.45f, 1.0f)
-                        : ImVec4(0.98f, 0.82f, 0.28f, 1.0f);
+            ImVec4 bg = ImVec4(0.55f, 0.40f, 0.12f, 0.95f);
+            ImVec4 bd = ImVec4(0.98f, 0.82f, 0.28f, 1.0f);
             ImGui::PushStyleColor(ImGuiCol_Button, bg);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(bg.x + 0.10f, bg.y + 0.10f, bg.z + 0.05f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_Border, bd);
@@ -969,6 +965,10 @@ void RenderModMenu() {
                 }
                 ImGui::EndTable();
             }
+            if (CheckboxSaved(TR("CHK_ONE_COIN_EVERYTHING"), &g_config.oneCoinEverything)) {
+                LogAction("Cheat", LogType::Action, "1 Coin Everything %s", g_config.oneCoinEverything ? "ON" : "OFF");
+                ToastToggle("CHK_ONE_COIN_EVERYTHING", g_config.oneCoinEverything);
+            }
             ImGui::Spacing();
             SliderFloatSaved(TR("SLD_COIN_INCOME"), &g_config.coinIncomeMult, 0.5f, 4.0f, "%.2fx", 1.0f);
             SliderFloatSaved(TR("SLD_BAG_DROP"),    &g_config.bagDropMult, 0.5f, 4.0f, "%.2fx", 1.0f);
@@ -1019,7 +1019,7 @@ void RenderModMenu() {
 
             activeBiome = GetActiveBiomeIndex(); // 0=Medieval, 1=Shogun, 2=Deadlands, 3/4=Norse, 5=Olympus, 6=Pharaoh Lands
             bool shieldValid  = (activeBiome == 3 || activeBiome == 4);
-            bool pikeValid    = (activeBiome == 0 || activeBiome == 5);
+            bool pikeValid    = (activeBiome == 0 || activeBiome == 2 || activeBiome == 5 || activeBiome == 6);
             bool katanaValid  = (activeBiome == 1);
             bool javelinValid = (activeBiome == 6);
             bool papyrusValid = (activeBiome == 6);
@@ -1046,7 +1046,7 @@ void RenderModMenu() {
                 if (!pikeValid) {
                     ImGui::EndDisabled();
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                        ImGui::SetTooltip("%s (Medieval / Olympus)", TR("TIP_NOT_AVAIL"));
+                        ImGui::SetTooltip("%s (Medieval / Dead Lands / Olympus / Pharaoh)", TR("TIP_NOT_AVAIL"));
                     }
                 }
                 GridCell(2, 3);
@@ -1388,9 +1388,18 @@ void RenderModMenu() {
                 }
                 ImGui::EndTable();
             }
-            if (CheckboxSaved(TR("CHK_PROTECT_CAMPS"), &g_config.protectCampsWhenClearing)) {
-                SaveConfig();
-                ToastToggle("CHK_PROTECT_CAMPS", g_config.protectCampsWhenClearing);
+            if (BeginGrid("LabProtectCamps", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_PROTECT_CAMPS"), &g_config.protectCampsWhenClearing)) {
+                    SaveConfig();
+                    ToastToggle("CHK_PROTECT_CAMPS", g_config.protectCampsWhenClearing);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_PROTECT_MERCHANT"), &g_config.protectMerchantCamp)) {
+                    SaveConfig();
+                    ToastToggle("CHK_PROTECT_MERCHANT", g_config.protectMerchantCamp);
+                }
+                ImGui::EndTable();
             }
 
             ImGui::Spacing();
@@ -2115,18 +2124,6 @@ void RenderModMenu() {
                     stCol = ImVec4(0.98f, 0.82f, 0.28f, 1.0f);
                     stLine = TR_FMT("UPD_STATUS_AVAIL_FMT", upd.latestTag.c_str());
                     break;
-                case UpdateState::Downloading:
-                    stCol = ImVec4(0.45f, 0.85f, 1.0f, 1.0f);
-                    stLine = TR_FMT("UPD_STATUS_DOWNLOADING_FMT", upd.downloadPercent);
-                    break;
-                case UpdateState::Installing:
-                    stCol = ImVec4(0.45f, 0.85f, 1.0f, 1.0f);
-                    stLine = TR("UPD_STATUS_INSTALLING");
-                    break;
-                case UpdateState::InstalledPendingRestart:
-                    stCol = ImVec4(0.35f, 0.95f, 0.45f, 1.0f);
-                    stLine = TR_FMT("UPD_STATUS_RESTART_FMT", upd.latestTag.c_str());
-                    break;
                 case UpdateState::Error:
                     stCol = ImVec4(0.95f, 0.40f, 0.40f, 1.0f);
                     stLine = TR_FMT("UPD_STATUS_ERROR_FMT", upd.errorDetail.empty() ? "unknown" : upd.errorDetail.c_str());
@@ -2138,39 +2135,21 @@ void RenderModMenu() {
             DrawAlignedText(stCol, stLine.c_str());
             ImGui::Spacing();
 
-            if (BeginGrid("UpdateOpts", 2)) {
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_UPDATE_STARTUP"), &g_config.checkUpdatesOnStartup)) {
-                    SaveConfig();
-                    ToastToggle("CHK_UPDATE_STARTUP", g_config.checkUpdatesOnStartup);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_UPDATE_AUTO"), &g_config.autoInstallUpdates)) {
-                    SaveConfig();
-                    ToastToggle("CHK_UPDATE_AUTO", g_config.autoInstallUpdates);
-                }
-                ImGui::EndTable();
+            if (CheckboxSaved(TR("CHK_UPDATE_STARTUP"), &g_config.checkUpdatesOnStartup)) {
+                SaveConfig();
+                ToastToggle("CHK_UPDATE_STARTUP", g_config.checkUpdatesOnStartup);
             }
 
-            bool isUpdBusy = (upd.state == UpdateState::Checking || upd.state == UpdateState::Downloading || upd.state == UpdateState::Installing);
-            bool disableCheck = isUpdBusy || (upd.state == UpdateState::InstalledPendingRestart);
-            bool canInstall = (upd.state == UpdateState::UpdateAvailable && !upd.downloadUrl.empty());
-            if (BeginGrid("UpdateBtns", 3)) {
-                GridCell(0, 3);
-                if (disableCheck) ImGui::BeginDisabled(true);
+            bool isUpdBusy = (upd.state == UpdateState::Checking);
+            if (BeginGrid("UpdateBtns", 2)) {
+                GridCell(0, 2);
+                if (isUpdBusy) ImGui::BeginDisabled(true);
                 if (ImGui::Button(TR("BTN_CHECK_UPDATES"), ImVec2(-FLT_MIN, 32))) {
                     CheckForUpdatesAsync(false);
                 }
-                if (disableCheck) ImGui::EndDisabled();
+                if (isUpdBusy) ImGui::EndDisabled();
 
-                GridCell(1, 3);
-                if (!canInstall) ImGui::BeginDisabled(true);
-                if (ImGui::Button(TR("BTN_INSTALL_UPDATE"), ImVec2(-FLT_MIN, 32))) {
-                    DownloadAndInstallUpdateAsync();
-                }
-                if (!canInstall) ImGui::EndDisabled();
-
-                GridCell(2, 3);
+                GridCell(1, 2);
                 if (ImGui::Button(TR("BTN_OPEN_RELEASES"), ImVec2(-FLT_MIN, 32))) {
                     OpenReleasesPageInBrowser();
                 }

@@ -50,6 +50,7 @@ struct ConfigSettings {
     float bagScale = 1.0f;
     bool noToolCooldowns = false;
     bool mountNoCooldown = false;
+    bool oneCoinEverything = false;
     int spawnUnitCount = 1;       // Slider 1 - 50
     bool spawnAtCampfire = true;  // Toggle: Campfire vs Monarch
     float coinIncomeMult = 1.0f;  // Passive coin income rate
@@ -98,7 +99,8 @@ struct ConfigSettings {
     bool instantCastle = false;
     bool instantDaySkip = false;
     bool autoChopTrees = false;
-    bool protectCampsWhenClearing = true; // Protect Vagrant & Merchant camps when clearing forest
+    bool protectCampsWhenClearing = true; // Protect Vagrant camps when clearing forest
+    bool protectMerchantCamp = true;      // Protect Merchant camp when clearing forest
     int recruitCap = 0;            // 0 = game default
 
     // Lab - Ballista

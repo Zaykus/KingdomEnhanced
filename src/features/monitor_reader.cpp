@@ -134,6 +134,7 @@ static size_t s_off_kJavelins   = 0;
 static size_t s_off_kOuterWall  = 0;
 static size_t s_off_kIntactWall = 0;
 static size_t s_off_kCastle     = 0;
+static size_t s_off_kCampfirePos = 0;
 static size_t s_off_kBanker     = 0;
 static size_t s_off_castleCoinCount = 0;
 static size_t s_off_bankerStashed   = 0;
@@ -195,6 +196,7 @@ static t_GetName g_fn_GetName         = nullptr;
 static void* g_typeWall      = nullptr;
 static void* g_typeCastle    = nullptr;
 static void* g_typeCamp      = nullptr;
+static void* g_typeMerchantSpawner = nullptr;
 static void* g_typePortal    = nullptr;
 static void* g_typeEnemy     = nullptr;
 static void* g_typeChest     = nullptr;
@@ -292,6 +294,7 @@ void InitMonitorReader() {
         s_off_kIntactWall= FieldOffset(cKingdom, "intactWall");
         s_off_kCastle    = FieldOffset(cKingdom, "<castle>k__BackingField");
         if (!s_off_kCastle) s_off_kCastle = FieldOffset(cKingdom, "castle");
+        s_off_kCampfirePos = FieldOffset(cKingdom, "campfirePosition");
         s_off_kBanker    = FieldOffset(cKingdom, "banker");
         if (!s_off_kBanker) s_off_kBanker = FieldOffset(cKingdom, "<banker>k__BackingField");
         s_off_kWalls     = FieldOffset(cKingdom, "_walls");
@@ -414,6 +417,7 @@ void InitMonitorReader() {
     g_typeWall       = GetTypeObj("Wall");
     g_typeCastle     = GetTypeObj("Castle");
     g_typeCamp       = GetTypeObj("BeggarCamp");
+    g_typeMerchantSpawner = GetTypeObj("MerchantSpawner");
     g_typePortal     = GetTypeObj("Portal");
     g_typeEnemy      = GetTypeObj("Enemy");
     g_typeChest      = GetTypeObj("Chest");
@@ -1239,12 +1243,14 @@ void UpdateMonitorData() {
         float maxX = playerPos.x + 150.0f;
 
         std::vector<float> castleXList;
+        std::vector<float> campAndMerchantXList;
         std::unordered_set<std::string> activeSteedKeys;
         if (steed) {
             activeSteedKeys.insert(ResolveSteedLocale(steed).key);
         }
 
         void* kingdom = mgr ? GetKingdom(mgr) : nullptr;
+        float kingdomCampfireX = (kingdom && s_off_kCampfirePos) ? GetField<float>(kingdom, s_off_kCampfirePos) : NAN;
         auto AppendManagedListToVec = [](void* listObj, std::vector<void*>& vec) {
             if (!listObj) return;
             void* lArr = *(void**)((char*)listObj + 0x10);
@@ -1371,17 +1377,31 @@ void UpdateMonitorData() {
                 if (isCastle) {
                     castleXList.push_back(p.x);
                 }
+                if (typeObj == g_typeCamp || typeObj == g_typeMerchantSpawner) {
+                    campAndMerchantXList.push_back(p.x);
+                }
 
-                // 1. If Campfire, ignore if a Castle already exists within <= 3.0f
+                // 1. If Campfire, ignore if near a Castle, BeggarCamp, or MerchantSpawner (which have prop Campfire scripts!)
                 if (isCampfire) {
-                    bool nearCastle = false;
+                    bool skipCampfire = false;
                     for (float cx : castleXList) {
-                        if (std::abs(cx - p.x) <= 3.0f) {
-                            nearCastle = true;
+                        if (std::abs(cx - p.x) <= 4.0f) {
+                            skipCampfire = true;
                             break;
                         }
                     }
-                    if (nearCastle) continue;
+                    if (!skipCampfire) {
+                        for (float cmx : campAndMerchantXList) {
+                            if (std::abs(cmx - p.x) <= 8.0f) {
+                                skipCampfire = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!skipCampfire && !std::isnan(kingdomCampfireX) && std::abs(p.x - kingdomCampfireX) > 6.0f) {
+                        skipCampfire = true;
+                    }
+                    if (skipCampfire) continue;
                 }
 
                 // 2. Spatial deduplication for same entity type
@@ -1625,9 +1645,10 @@ void UpdateMonitorData() {
         };
 
         // 2. Dynamic POIs that can be built, spawned, opened, or destroyed during gameplay
-        ScanEntityList(g_typeCastle,       MonitorPointCategory::Building, "castle",       "Castle", "城堡", "성/본부", snap.points, true);
-        ScanEntityList(g_typeCampfire,     MonitorPointCategory::Building, "campfire",     "Campfire", "营火/营地中心", "모닥불/본부", snap.points, true);
-        ScanEntityList(g_typeCamp,         MonitorPointCategory::Camp,     "beggarcamp",   "Vagrant Camp", "游民营地", "난민 캠프", snap.points, true);
+        ScanEntityList(g_typeCastle,          MonitorPointCategory::Building, "castle",       "Castle", "城堡", "성/본부", snap.points, true);
+        ScanEntityList(g_typeCamp,            MonitorPointCategory::Camp,     "beggarcamp",   "Vagrant Camp", "游民营地", "난민 캠프", snap.points, true);
+        ScanEntityList(g_typeMerchantSpawner, MonitorPointCategory::Special,  "merchant",     "Merchant House", "商人营地", "상인 캠프", snap.points, true);
+        ScanEntityList(g_typeCampfire,        MonitorPointCategory::Building, "campfire",     "Campfire", "营火/营地中心", "모닥불/본부", snap.points, true);
         ScanEntityList(g_typeCitizenHouse, MonitorPointCategory::Building, "citizenhouse", "Citizen House", "市民之家", "시민의 집", snap.points, true);
         ScanEntityList(g_typePortal,       MonitorPointCategory::Enemy,    "portal",       "Greed Portal", "敌方传送门", "그리드 포털", snap.points, true);
         ScanEntityList(g_typeChest,        MonitorPointCategory::Special,  "chest",        "Treasure Chest", "宝箱", "보물 상자", snap.points, true);

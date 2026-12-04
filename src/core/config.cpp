@@ -125,6 +125,7 @@ void LoadConfig() {
     g_config.infiniteStamina = GetPrivateProfileIntA("Cheats", "InfiniteStamina", 0, g_iniPath) != 0;
     g_config.noToolCooldowns = GetPrivateProfileIntA("Cheats", "NoToolCooldowns", 0, g_iniPath) != 0;
     g_config.mountNoCooldown = GetPrivateProfileIntA("Cheats", "MountNoCooldown", 0, g_iniPath) != 0;
+    g_config.oneCoinEverything = GetPrivateProfileIntA("Cheats", "OneCoinEverything", 0, g_iniPath) != 0;
     g_config.bigBag          = GetPrivateProfileIntA("Cheats", "BigBag", 0, g_iniPath) != 0;
     g_config.bigBagCapacity  = GetPrivateProfileIntA("Cheats", "BigBagCapacity", 100, g_iniPath);
     if (g_config.bigBagCapacity != 100 && g_config.bigBagCapacity != 250 &&
@@ -229,6 +230,7 @@ void LoadConfig() {
     g_config.instantDaySkip       = GetPrivateProfileIntA("Lab", "InstantDaySkip", 0, g_iniPath) != 0;
     g_config.autoChopTrees        = GetPrivateProfileIntA("Lab", "AutoChopTrees", 0, g_iniPath) != 0;
     g_config.protectCampsWhenClearing = GetPrivateProfileIntA("Lab", "ProtectCampsWhenClearing", 1, g_iniPath) != 0;
+    g_config.protectMerchantCamp = GetPrivateProfileIntA("Lab", "ProtectMerchantCamp", 1, g_iniPath) != 0;
 
     g_config.recruitCap = GetPrivateProfileIntA("Lab", "RecruitCap", 0, g_iniPath);
 
@@ -406,12 +408,13 @@ void SaveConfig(bool explicitSave) {
         g_config.fontScale,
         g_config.persistAcrossCampaigns ? 1 : 0);
 
-    fprintf(f, "[Cheats]\nGodMode=%d\nInvincibleArmy=%d\nInfiniteStamina=%d\nNoToolCooldowns=%d\nMountNoCooldown=%d\nBigBag=%d\nBigBagCapacity=%d\nSpeedIndex=%d\nSpeedMultiplier=%.2f\nPlayerSize=%.2f\nGameSpeed=%.2f\nSpawnUnitCount=%d\nSpawnAtCampfire=%d\nCoinScale=%.2f\nCoinIncomeMult=%.2f\nBagDropMult=%.2f\nCampSpawnRateMult=%.2f\nArtemisArrowCount=%d\nArtemisRange=%.2f\nArtemisDamage=%.2f\nThorStrikes=%d\nThorRange=%.2f\nThorDamage=%.2f\nThorCooldown=%.2f\n\n",
+    fprintf(f, "[Cheats]\nGodMode=%d\nInvincibleArmy=%d\nInfiniteStamina=%d\nNoToolCooldowns=%d\nMountNoCooldown=%d\nOneCoinEverything=%d\nBigBag=%d\nBigBagCapacity=%d\nSpeedIndex=%d\nSpeedMultiplier=%.2f\nPlayerSize=%.2f\nGameSpeed=%.2f\nSpawnUnitCount=%d\nSpawnAtCampfire=%d\nCoinScale=%.2f\nCoinIncomeMult=%.2f\nBagDropMult=%.2f\nCampSpawnRateMult=%.2f\nArtemisArrowCount=%d\nArtemisRange=%.2f\nArtemisDamage=%.2f\nThorStrikes=%d\nThorRange=%.2f\nThorDamage=%.2f\nThorCooldown=%.2f\n\n",
         g_config.godMode ? 1 : 0,
         g_config.invincibleArmy ? 1 : 0,
         g_config.infiniteStamina ? 1 : 0,
         g_config.noToolCooldowns ? 1 : 0,
         g_config.mountNoCooldown ? 1 : 0,
+        g_config.oneCoinEverything ? 1 : 0,
         g_config.bigBag ? 1 : 0,
         g_config.bigBagCapacity,
         g_config.speedIndex,
@@ -439,7 +442,7 @@ void SaveConfig(bool explicitSave) {
         g_config.builderEfficiency,
         g_config.largerCamps ? 1 : 0);
 
-    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
+    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
         g_config.bloodMoonDisabled ? 1 : 0,
         g_config.indestructibleWalls ? 1 : 0,
         g_config.lockSummer ? 1 : 0,
@@ -460,6 +463,7 @@ void SaveConfig(bool explicitSave) {
         g_config.instantDaySkip ? 1 : 0,
         g_config.autoChopTrees ? 1 : 0,
         g_config.protectCampsWhenClearing ? 1 : 0,
+        g_config.protectMerchantCamp ? 1 : 0,
         g_config.recruitCap,
         g_config.ballistaBoost ? 1 : 0,
         g_config.ballistaReloadMult,

@@ -21,18 +21,33 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 <div align="center">
 
-## What's New in v0.7.3-alpha
+## What's New in v0.7.x-alpha
 
 </div>
 
-This release adds **1 Coin Everything**, splits Vagrant and Merchant camp protection, removes Windows Defender false-positive triggers, and adds **Royal Music Hub** & **DX11** improvements:
+Everything added across the `0.7.0`–`0.7.3` series (for players upgrading from `0.6.x`):
 
-- **1 Coin Everything (`Cheats -> Economy`)**: Toggle so every coin-based payable in the kingdom costs just 1 coin (without touching Gem unlocks or permanently altering save prices).
-- **Antivirus False-Positive Fix & Open Source CI**: Replaced binary auto-downloading/PowerShell extraction with a clean read-only GitHub release notifier + Releases button and removed the `LoadLibraryExW` hook so Windows Defender scans cleanly; added `.github/workflows/build.yml` so anyone can verify builds directly from source.
-- **Merchant House Map & Camp Protection Fixes**: Properly labels **Merchant House** on the Top Island Map (no longer misidentified as a Campfire/Camp), splits **Protect Vagrant Camps** and **Protect Merchant Camp** into separate Lab checkboxes, and enables **Drop Pike** in Dead Lands and Pharaoh Lands.
-- **Pause Menu & Session Stability**: Fixed pause/unpause falsely re-triggering `"Biome X session loaded"` toasts, guarded Spacebar boulder launches in menus, and ensured pause menu input stays responsive.
-- **Royal Music Hub (`[ MUSIC ]` Tab) & DX11 Overlay Hardening**: Full in-game soundtrack jukebox (live seekbar, speed/pitch, Repeat/Shuffle, Lock Track, Favorites, Music-Only SFX mute, media hotkeys) plus hardened DX11 `Present1`, RTV, and font atlas support.
-- **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**: All 4 Pharaoh Divine Weapons, 7 Pharaoh Lands Mounts, Javelin Throwers, Demolisher Hermit, Cut Selected Trees (`T`), Auto-Chop, and complete 7-language localization (including RTL Arabic).
+- **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**:
+  - **4 Pharaoh Divine Weapons**: Equip **Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, and **Scepter of Khonsu** directly into the monarch's hands in Pharaoh Lands.
+  - **7 Pharaoh Lands Mounts**: Spawn, ride, and track **Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, and **Skeleton Horse** across the Spawner, Monitor HUD, Minimap, and Encyclopedia Catalog.
+  - **New Units, Hermit, Statue, Greed & Weather**: Full support for **Javelin Throwers** (spawner + live census), **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, and **Clear Weather** sandstorm suppression (`SandstormController`).
+- **Royal Music Hub (`[ MUSIC ]` Tab)**:
+  - Full native in-game soundtrack jukebox with active campaign/biome track browser, live seekbar, and transport controls (**Prev / Play / Pause / Stop / Next**).
+  - Playback **Speed / Pitch** control (`0.50x`–`2.00x`), **Repeat Off / One / All / Shuffle**, **Lock Track**, persistent **Favorites** playlist, **Music-Only Mode** (mute game SFX while keeping music playing), smooth crossfades, song toasts, and configurable **Play/Pause** & **Next Track** hotkeys.
+- **1 Coin Everything & Mount Ability No Cooldown (`Cheats`)**:
+  - **1 Coin Everything**: Toggle so every coin-based payable across the kingdom costs just **1 coin** without modifying Gem unlocks or permanently altering saved prices.
+  - **Mount Ability No Cooldown**: Remove cooldown timers on all mount abilities across every campaign and DLC.
+- **Cut Selected Trees (`T`), Auto-Chop & Split Camp Protection (`Lab`)**:
+  - Press **`T`** (configurable in Settings) or use **Cut Selected / Marked Trees** to fell marked trees immediately with full coin yields, or enable **Auto-Chop Selected Trees** so every tree you mark falls on the spot.
+  - Added independent **Protect Vagrant Camps** and **Protect Merchant Camp** checkboxes when clearing forests near walls (without falsely blocking Hermit Cabins).
+- **Expanded Tool Drops**:
+  - Added **Drop Scythe (Farmer)** across all campaigns, **Drop Javelin** & **Drop Papyrus Scroll** (Workers & Farmers) in Pharaoh Lands, and enabled **Drop Pike** across Medieval, Dead Lands, Call of Olympus, and Pharaoh Lands.
+- **Instant Top Island Map & Accurate POIs**:
+  - Newly built walls, farmhouses, citizen houses, and repaired boats/wharves appear immediately on the panoramic Top Island Map, and the Merchant's cabin is properly labeled as **Merchant House** (never misidentified as a Campfire/Camp).
+- **DirectX 11 Hardening, Safe Update Checker, Detailed Logs & Stability**:
+  - Hardened DX11 overlay rendering (`Present1` hook, typeless/sRGB/MSAA RTV fallbacks, font atlas GPU size guard, predication state preservation, and device-switch recovery).
+  - Added a safe read-only **GitHub Releases Update Notifier** + open-source GitHub Actions CI (`.github/workflows/build.yml`) free of AV dropper triggers, plus optional **Detailed Runtime Logs (Menu Only)** with filter pills (`All`, `Action`, `Success`, `Error`, `Detail`).
+  - Fixed new-island spawner availability, pause-menu `"Biome X session loaded"` toast spam & input issues, and expanded complete **7-language localization** (EN, ZH, KO, ES, DE, FR, AR RTL) across all new features.
 
 ---
 

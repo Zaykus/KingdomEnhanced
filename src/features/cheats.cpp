@@ -1028,7 +1028,11 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
                 Vector3 curV = fnGetScale(tr, s_miGetScale);
                 float facing = (curV.x < 0.0f) ? -1.0f : 1.0f;
 
-                if (targetScale != s_lastAppliedPlayerScale || facing != s_lastFacingDirection) {
+                // Re-apply whenever config/facing changed OR the game reset transform.localScale back to 1.0f
+                if (targetScale != s_lastAppliedPlayerScale ||
+                    facing != s_lastFacingDirection ||
+                    std::abs(curV.y - targetScale) > 0.005f ||
+                    std::abs(std::abs(curV.x) - targetScale) > 0.005f) {
                     Vector3 newScale{ facing * targetScale, targetScale, targetScale };
                     fnSetScale(tr, newScale, s_miSetScale);
                     s_lastAppliedPlayerScale = targetScale;

@@ -18,7 +18,7 @@ on:
           - all
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up MSYS2 MinGW compiler
         id: msys2
@@ -61,3 +63,91 @@ jobs:
         with:
           name: KingdomEnhanced-Dev-DLL
           path: build/dev/version.dll
+
+      - name: Package Pre-Release & Generate Changelog
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dllPath = "build/public/version.dll"
+          if (-not (Test-Path $dllPath)) {
+            $dllPath = "build/dev/version.dll"
+          }
+          if (-not (Test-Path $dllPath)) {
+            throw "No built version.dll found to package."
+          }
+
+          New-Item -ItemType Directory -Force -Path "release-pkg" | Out-Null
+          Copy-Item -Force $dllPath "release-pkg/version.dll"
+          Compress-Archive -Path "release-pkg/version.dll" -DestinationPath "KingdomEnhanced-dev-latest.zip" -Force
+
+          $shortSha = (git rev-parse --short HEAD).Trim()
+          $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'")
+          $lastStableTag = git tag --sort=-creatordate | Where-Object { $_ -and $_ -ne "dev-latest" } | Select-Object -First 1
+
+          if ($lastStableTag) {
+            $headerRange = "Changes since ``$lastStableTag``"
+            $commits = git log "$lastStableTag..HEAD" --no-merges --pretty=format:"- %s (``%h``)"
+          } else {
+            $headerRange = "Recent Changes"
+            $commits = git log -n 20 --no-merges --pretty=format:"- %s (``%h``)"
+          }
+
+          if (-not $commits) {
+            $commits = "- No new commits since ``$lastStableTag``."
+          }
+
+          $notes = @(
+            "## Kingdom Enhanced — Automated Pre-Release (``dev-latest``)"
+            ""
+            "> **Note:** This is a rolling pre-release automatically built from the latest ``main`` branch. It includes the newest fixes and features ahead of the next stable release."
+            ""
+            "- **Commit:** ``$shortSha``"
+            "- **Built:** $buildDate"
+            ""
+            "### $headerRange"
+            ""
+            ($commits -join "`n")
+            ""
+            "### Installation"
+            "1. Download ``KingdomEnhanced-dev-latest.zip`` below."
+            "2. Extract ``version.dll`` into your Kingdom Two Crowns game folder (next to ``KingdomTwoCrowns.exe``)."
+            "3. Launch the game and press **F2** to open the menu."
+          ) -join "`n"
+
+          Set-Content -Path "release_notes.md" -Value $notes -Encoding UTF8
+
+      - name: Publish Rolling Pre-Release (dev-latest)
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f dev-latest
+          git push -f origin dev-latest
+
+          $releaseExists = $false
+          gh release view dev-latest *> $null
+          if ($LASTEXITCODE -eq 0) {
+            $releaseExists = $true
+          }
+
+          if ($releaseExists) {
+            gh release edit dev-latest `
+              --title "Kingdom Enhanced — Pre-Release (dev-latest)" `
+              --notes-file "release_notes.md" `
+              --prerelease
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            gh release upload dev-latest "KingdomEnhanced-dev-latest.zip" --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create dev-latest "KingdomEnhanced-dev-latest.zip" `
+              --title "Kingdom Enhanced — Pre-Release (dev-latest)" `
+              --notes-file "release_notes.md" `
+              --prerelease
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

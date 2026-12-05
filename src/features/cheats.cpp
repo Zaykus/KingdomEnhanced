@@ -1262,56 +1262,44 @@ static void hk_DroppableDropInWater(void* self, const void* mi) {
 
 typedef void* (*t_GetSteedByType)(void* self, int steedType, const void* mi);
 static t_GetSteedByType o_GetSteedByType = nullptr;
-static size_t s_off_steedTypeCheck = 0;
 
 static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
     void* res = o_GetSteedByType ? o_GetSteedByType(self, steedType, mi) : nullptr;
-    // SteedType: INVALID=0, P1Default=8, P2Default=9
-    if (!self || !o_GetSteedByType || steedType <= 0 || steedType == 8 || steedType == 9) return res;
+    // SteedType: Bear=0, P1Default=8, P2Default=9 (INVALID is -1)
+    if (!self || !o_GetSteedByType || steedType < 0 || steedType == 8 || steedType == 9) return res;
 
     // Only trigger cross-DLC fallback when GetSteedByType actually missed and fell back to P1Default (8).
-    // Biome prefab swaps (e.g. Pharaoh's Land Wolf) may have a different serialized steedType on the prefab,
-    // so comparing against the P1Default return value avoids false positives on native/swapped mounts.
     void* defaultSteed = o_GetSteedByType(self, 8 /*SteedType.P1Default*/, mi);
     if (res && res != defaultSteed) return res;
 
-    // Cross-DLC mount fallback: curBiomeAssets didn't have this mount and defaulted to Horse Regular.
+    // Cross-DLC mount fallback: load the official prefab via SteedX.GetPrefabPath(steedType) + Resources.Load
+    // so we never accidentally clone a loading-screen or pooled scene Steed instance.
     static void* s_typeSteed = nullptr;
-    static void* s_miResFind = nullptr;
-    static void* s_miActiveSelf = nullptr;
+    static void* s_miGetPrefabPath = nullptr;
+    static void* s_miResLoad = nullptr;
     static bool s_resInited = false;
     if (!s_resInited) {
         void* cSteed = FindClass("Assembly-CSharp", "", "Steed");
-        if (cSteed) {
-            s_typeSteed = il2cpp_type_get_object(il2cpp_class_get_type(cSteed));
-            if (!s_off_steedTypeCheck) s_off_steedTypeCheck = FieldOffset(cSteed, "steedType");
-        }
+        if (cSteed) s_typeSteed = il2cpp_type_get_object(il2cpp_class_get_type(cSteed));
+        void* cSteedX = FindClass("Assembly-CSharp", "", "SteedX");
+        if (cSteedX) s_miGetPrefabPath = FindMethod(cSteedX, "GetPrefabPath", 1);
         void* cRes = FindClass("UnityEngine.CoreModule", "UnityEngine", "Resources");
-        if (cRes) s_miResFind = FindMethod(cRes, "FindObjectsOfTypeAll", 1);
-        void* cGO = FindClass("UnityEngine.CoreModule", "UnityEngine", "GameObject");
-        if (cGO) s_miActiveSelf = FindMethod(cGO, "get_activeSelf", 0);
+        if (cRes) s_miResLoad = FindMethod(cRes, "Load", 1);
         s_resInited = true;
     }
-    if (s_typeSteed && s_miResFind && s_off_steedTypeCheck) {
-        typedef void* (*t_ResFind)(void*, const void*);
-        typedef bool (*t_GetActiveSelf)(void*, const void*);
-        t_ResFind fnResFind = (t_ResFind)MethodPtr(s_miResFind);
-        t_GetActiveSelf fnActiveSelf = s_miActiveSelf ? (t_GetActiveSelf)MethodPtr(s_miActiveSelf) : nullptr;
-        void* arr = fnResFind ? fnResFind(s_typeSteed, s_miResFind) : nullptr;
-        if (arr) {
-            unsigned n = il2cpp_array_length(arr);
-            void** items = (void**)((char*)arr + 0x20);
-            for (unsigned i = 0; i < n; ++i) {
-                void* st = items[i];
-                if (!st || !IsUnityObjectAlive(st)) continue;
-                if (*(int*)((char*)st + s_off_steedTypeCheck) != steedType) continue;
-                // Must be an active prefab/object so Unity Instantiate() runs Awake() before Player.Ride()
-                if (fnActiveSelf && fn_get_gameObject) {
-                    void* go = fn_get_gameObject(st, mi_get_gameObject);
-                    if (!go || !IsUnityObjectAlive(go) || !fnActiveSelf(go, s_miActiveSelf)) continue;
+    if (s_typeSteed && s_miGetPrefabPath && MethodPtr(s_miGetPrefabPath) && s_miResLoad && fn_GetComponent && mi_GetComponent) {
+        typedef void* (*t_GetPrefabPath)(int, const void*);
+        void* ilPath = ((t_GetPrefabPath)MethodPtr(s_miGetPrefabPath))(steedType, s_miGetPrefabPath);
+        if (ilPath) {
+            void* loadArgs[1] = { ilPath };
+            void* exc = nullptr;
+            void* prefabGO = il2cpp_runtime_invoke(s_miResLoad, nullptr, loadArgs, &exc);
+            if (!exc && prefabGO && IsUnityObjectAlive(prefabGO)) {
+                void* steedComp = fn_GetComponent(prefabGO, s_typeSteed, mi_GetComponent);
+                if (steedComp && IsUnityObjectAlive(steedComp)) {
+                    LogVerbose("MOUNT", "GetSteedByType(%d) loaded cross-DLC steed prefab via Resources.Load -> %p", steedType, steedComp);
+                    return steedComp;
                 }
-                LogVerbose("MOUNT", "GetSteedByType(%d) resolved cross-DLC steed prefab %p", steedType, st);
-                return st;
             }
         }
     }
@@ -1558,8 +1546,6 @@ void InitFeatures() {
 
     void* cBiomeAssets = FindClass("Assembly-CSharp", "", "BiomeSpecificAssets");
     if (cBiomeAssets) {
-        void* cSteed = FindClass("Assembly-CSharp", "", "Steed");
-        if (cSteed) s_off_steedTypeCheck = FieldOffset(cSteed, "steedType");
         HookMethod(cBiomeAssets, "GetSteedByType", 1, (void*)hk_GetSteedByType, (void**)&o_GetSteedByType);
         Log("InitFeatures: BiomeSpecificAssets.GetSteedByType hooked (cross-DLC mount persistence)");
     }

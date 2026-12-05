@@ -1260,6 +1260,51 @@ static void hk_DroppableDropInWater(void* self, const void* mi) {
     if (o_DroppableDropInWater) o_DroppableDropInWater(self, mi);
 }
 
+typedef void* (*t_GetSteedByType)(void* self, int steedType, const void* mi);
+static t_GetSteedByType o_GetSteedByType = nullptr;
+static size_t s_off_steedTypeCheck = 0;
+
+static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
+    void* res = o_GetSteedByType ? o_GetSteedByType(self, steedType, mi) : nullptr;
+    // SteedType: INVALID=0, P1Default=8, P2Default=9
+    if (steedType <= 0 || steedType == 8 || steedType == 9) return res;
+    if (res && IsUnityObjectAlive(res) && s_off_steedTypeCheck) {
+        if (*(int*)((char*)res + s_off_steedTypeCheck) == steedType) return res;
+    }
+    // Cross-DLC mount fallback: curBiomeAssets didn't have this mount and defaulted to Horse Regular.
+    static void* s_typeSteed = nullptr;
+    static void* s_miResFind = nullptr;
+    static bool s_resInited = false;
+    if (!s_resInited) {
+        void* cSteed = FindClass("Assembly-CSharp", "", "Steed");
+        if (cSteed) {
+            s_typeSteed = il2cpp_type_get_object(il2cpp_class_get_type(cSteed));
+            if (!s_off_steedTypeCheck) s_off_steedTypeCheck = FieldOffset(cSteed, "steedType");
+        }
+        void* cRes = FindClass("UnityEngine.CoreModule", "UnityEngine", "Resources");
+        if (cRes) s_miResFind = FindMethod(cRes, "FindObjectsOfTypeAll", 1);
+        s_resInited = true;
+    }
+    if (s_typeSteed && s_miResFind && s_off_steedTypeCheck) {
+        typedef void* (*t_ResFind)(void*, const void*);
+        t_ResFind fnResFind = (t_ResFind)MethodPtr(s_miResFind);
+        void* arr = fnResFind ? fnResFind(s_typeSteed, s_miResFind) : nullptr;
+        if (arr) {
+            unsigned n = il2cpp_array_length(arr);
+            void** items = (void**)((char*)arr + 0x20);
+            for (unsigned i = 0; i < n; ++i) {
+                void* st = items[i];
+                if (!st || !IsUnityObjectAlive(st)) continue;
+                if (*(int*)((char*)st + s_off_steedTypeCheck) == steedType) {
+                    LogVerbose("MOUNT", "GetSteedByType(%d) resolved cross-DLC steed prefab %p", steedType, st);
+                    return st;
+                }
+            }
+        }
+    }
+    return res;
+}
+
 static void UpdateLargerBeggarCamps() {
     static bool s_lastLarger = false;
     static DWORD s_lastCampTick = 0;
@@ -1496,6 +1541,14 @@ void InitFeatures() {
     if (cDroppableHook) {
         HookMethod(cDroppableHook, "DropInWater", 0, (void*)hk_DroppableDropInWater, (void**)&o_DroppableDropInWater);
         Log("InitFeatures: Droppable.DropInWater hooked (Buoyant Currency)");
+    }
+
+    void* cBiomeAssets = FindClass("Assembly-CSharp", "", "BiomeSpecificAssets");
+    if (cBiomeAssets) {
+        void* cSteed = FindClass("Assembly-CSharp", "", "Steed");
+        if (cSteed) s_off_steedTypeCheck = FieldOffset(cSteed, "steedType");
+        HookMethod(cBiomeAssets, "GetSteedByType", 1, (void*)hk_GetSteedByType, (void**)&o_GetSteedByType);
+        Log("InitFeatures: BiomeSpecificAssets.GetSteedByType hooked (cross-DLC mount persistence)");
     }
 
     Log("InitFeatures: SpawnCur=%p Drop=%p SpawnGO=%p walletOff=0x%zx moverOff=0x%zx steedOff=0x%zx",

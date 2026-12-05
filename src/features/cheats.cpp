@@ -537,24 +537,19 @@ static float GetBagCoinScale() {
 }
 
 static void ApplyCoinScale(void* bagCurrencyObj) {
-    if (!bagCurrencyObj || !IsUnityObjectAlive(bagCurrencyObj)) return;
+    if (!bagCurrencyObj || !IsUnityObjectAlive(bagCurrencyObj) || !fn_get_transform) return;
     static void* s_cTransform = nullptr;
-    static void* s_miGetTransform = nullptr;
     static void* s_miSetScale = nullptr;
     if (!s_cTransform) {
-        void* cComp = FindClass("UnityEngine.CoreModule", "UnityEngine", "Component");
-        if (cComp) s_miGetTransform = FindMethod(cComp, "get_transform", 0);
         s_cTransform = FindClass("UnityEngine.CoreModule", "UnityEngine", "Transform");
         if (s_cTransform) s_miSetScale = FindMethod(s_cTransform, "set_localScale", 1);
     }
-    if (s_miGetTransform && s_miSetScale) {
-        typedef void* (*t_get_tr)(void*, const void*);
+    if (s_miSetScale) {
         typedef void (*t_set_sc)(void*, Vector3, const void*);
-        t_get_tr fnGetTr = (t_get_tr)MethodPtr(s_miGetTransform);
         t_set_sc fnSetSc = (t_set_sc)MethodPtr(s_miSetScale);
-        if (fnGetTr && fnSetSc) {
-            void* tr = fnGetTr(bagCurrencyObj, s_miGetTransform);
-            if (tr) {
+        if (fnSetSc) {
+            void* tr = fn_get_transform(bagCurrencyObj, mi_get_transform);
+            if (tr && IsUnityObjectAlive(tr)) {
                 float s = GetBagCoinScale();
                 Vector3 vScale{ s, s, 1.0f };
                 fnSetSc(tr, vScale, s_miSetScale);
@@ -709,6 +704,7 @@ static void ResetSteedSpeedCache() {
     s_steedBaseSpeeds.clear();
 }
 
+static void UpdateLargerBeggarCamps();
 static void hk_PlayerUpdate(void* self, const void* mi) {
     if (g_isExiting) return;
     o_PlayerUpdate(self, mi);
@@ -864,6 +860,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
         } else if (phase == 2) {
             extern void UpdateCampSpawnRate();
             UpdateCampSpawnRate();
+            UpdateLargerBeggarCamps();
             extern void UpdateHardDifficulty();
             UpdateHardDifficulty();
         } else {
@@ -967,7 +964,9 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
 
             float mult = g_config.speedMultiplier;
             if (mult <= 0.1f) mult = 1.0f;
-            if (s_origWalk > 0.0f) *(float*)((char*)steed + s_offWalkSpeed) = s_origWalk * mult;
+            // Keep walkSpeed at vanilla when mult >= 1.0f so walking animation is never skipped into gallop;
+            // apply speedMultiplier to runSpeed (and scale walkSpeed only when slowing below 1.0x).
+            if (s_origWalk > 0.0f) *(float*)((char*)steed + s_offWalkSpeed) = (mult < 1.0f) ? (s_origWalk * mult) : s_origWalk;
             if (s_origRun > 0.0f)  *(float*)((char*)steed + s_offRunSpeed)  = s_origRun * mult;
         }
     }
@@ -1231,6 +1230,8 @@ static t_WorkerSetCurrentWork o_WorkerSetCurrentWork = nullptr;
 static void hk_WorkerSetCurrentWork(void* self, void* work, const void* mi) {
     if (o_WorkerSetCurrentWork) o_WorkerSetCurrentWork(self, work, mi);
     if (!self) return;
+    // Only clamp workTime on siege stations if builder efficiency/hyper-builders is actually active!
+    if (!g_config.hyperBuilders && std::abs(g_config.builderEfficiency - 1.0f) < 0.01f) return;
     if (work) {
         void* klass = *(void**)work;
         if (klass) {
@@ -1241,6 +1242,50 @@ static void hk_WorkerSetCurrentWork(void* self, void* work, const void* mi) {
                     *(float*)((char*)self + off_workerWorkTime) = (s_baseWorkTime >= 0.5f) ? s_baseWorkTime : 1.0f;
                 }
             }
+        }
+    }
+}
+
+typedef void (*t_DroppableDropInWater)(void* self, const void* mi);
+static t_DroppableDropInWater o_DroppableDropInWater = nullptr;
+
+static void hk_DroppableDropInWater(void* self, const void* mi) {
+    if (g_config.coinsStayDry && g_isGamePlaying) {
+        return; // Buoyant Currency: prevent coins/gems from sinking into water across all campaigns/DLCs
+    }
+    if (o_DroppableDropInWater) o_DroppableDropInWater(self, mi);
+}
+
+static void UpdateLargerBeggarCamps() {
+    static bool s_lastLarger = false;
+    static DWORD s_lastCampTick = 0;
+    DWORD now = GetTickCount();
+    bool changed = (g_config.largerCamps != s_lastLarger);
+    if (!changed && !g_config.largerCamps) return;
+    if (!changed && (now - s_lastCampTick < 5000)) return;
+    s_lastCampTick = now;
+    s_lastLarger = g_config.largerCamps;
+
+    static void* s_tCamp = nullptr;
+    static size_t s_offMaxBeggars = 0;
+    static bool s_campInited = false;
+    if (!s_campInited) {
+        void* cCamp = FindClass("Assembly-CSharp", "", "BeggarCamp");
+        if (cCamp) {
+            s_tCamp = il2cpp_type_get_object(il2cpp_class_get_type(cCamp));
+            s_offMaxBeggars = FieldOffset(cCamp, "maxBeggars");
+        }
+        s_campInited = true;
+    }
+    if (!s_tCamp || !s_offMaxBeggars || !fn_FindAll) return;
+    void* arr = fn_FindAll(s_tCamp, mi_FindAll);
+    if (!arr) return;
+    unsigned n = il2cpp_array_length(arr);
+    void** items = (void**)((char*)arr + 0x20);
+    int targetMax = g_config.largerCamps ? 6 : 2;
+    for (unsigned i = 0; i < n; ++i) {
+        if (items[i] && IsUnityObjectAlive(items[i])) {
+            *(int*)((char*)items[i] + s_offMaxBeggars) = targetMax;
         }
     }
 }
@@ -1441,6 +1486,12 @@ void InitFeatures() {
         HookMethod(cPayableHook, "Select",         1, (void*)hk_PayableSelect,         (void**)&o_PayableSelect);
         Log("InitFeatures: Payable 1-Coin hooks installed (priceOff=0x%zx curOff=0x%zx)",
             s_off_payablePrice, s_off_payableCurrency);
+    }
+
+    void* cDroppableHook = FindClass("Assembly-CSharp", "", "Droppable");
+    if (cDroppableHook) {
+        HookMethod(cDroppableHook, "DropInWater", 0, (void*)hk_DroppableDropInWater, (void**)&o_DroppableDropInWater);
+        Log("InitFeatures: Droppable.DropInWater hooked (Buoyant Currency)");
     }
 
     Log("InitFeatures: SpawnCur=%p Drop=%p SpawnGO=%p walletOff=0x%zx moverOff=0x%zx steedOff=0x%zx",

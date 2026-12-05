@@ -1267,13 +1267,18 @@ static size_t s_off_steedTypeCheck = 0;
 static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
     void* res = o_GetSteedByType ? o_GetSteedByType(self, steedType, mi) : nullptr;
     // SteedType: INVALID=0, P1Default=8, P2Default=9
-    if (steedType <= 0 || steedType == 8 || steedType == 9) return res;
-    if (res && IsUnityObjectAlive(res) && s_off_steedTypeCheck) {
-        if (*(int*)((char*)res + s_off_steedTypeCheck) == steedType) return res;
-    }
+    if (!self || !o_GetSteedByType || steedType <= 0 || steedType == 8 || steedType == 9) return res;
+
+    // Only trigger cross-DLC fallback when GetSteedByType actually missed and fell back to P1Default (8).
+    // Biome prefab swaps (e.g. Pharaoh's Land Wolf) may have a different serialized steedType on the prefab,
+    // so comparing against the P1Default return value avoids false positives on native/swapped mounts.
+    void* defaultSteed = o_GetSteedByType(self, 8 /*SteedType.P1Default*/, mi);
+    if (res && res != defaultSteed) return res;
+
     // Cross-DLC mount fallback: curBiomeAssets didn't have this mount and defaulted to Horse Regular.
     static void* s_typeSteed = nullptr;
     static void* s_miResFind = nullptr;
+    static void* s_miActiveSelf = nullptr;
     static bool s_resInited = false;
     if (!s_resInited) {
         void* cSteed = FindClass("Assembly-CSharp", "", "Steed");
@@ -1283,11 +1288,15 @@ static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
         }
         void* cRes = FindClass("UnityEngine.CoreModule", "UnityEngine", "Resources");
         if (cRes) s_miResFind = FindMethod(cRes, "FindObjectsOfTypeAll", 1);
+        void* cGO = FindClass("UnityEngine.CoreModule", "UnityEngine", "GameObject");
+        if (cGO) s_miActiveSelf = FindMethod(cGO, "get_activeSelf", 0);
         s_resInited = true;
     }
     if (s_typeSteed && s_miResFind && s_off_steedTypeCheck) {
         typedef void* (*t_ResFind)(void*, const void*);
+        typedef bool (*t_GetActiveSelf)(void*, const void*);
         t_ResFind fnResFind = (t_ResFind)MethodPtr(s_miResFind);
+        t_GetActiveSelf fnActiveSelf = s_miActiveSelf ? (t_GetActiveSelf)MethodPtr(s_miActiveSelf) : nullptr;
         void* arr = fnResFind ? fnResFind(s_typeSteed, s_miResFind) : nullptr;
         if (arr) {
             unsigned n = il2cpp_array_length(arr);
@@ -1295,10 +1304,14 @@ static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
             for (unsigned i = 0; i < n; ++i) {
                 void* st = items[i];
                 if (!st || !IsUnityObjectAlive(st)) continue;
-                if (*(int*)((char*)st + s_off_steedTypeCheck) == steedType) {
-                    LogVerbose("MOUNT", "GetSteedByType(%d) resolved cross-DLC steed prefab %p", steedType, st);
-                    return st;
+                if (*(int*)((char*)st + s_off_steedTypeCheck) != steedType) continue;
+                // Must be an active prefab/object so Unity Instantiate() runs Awake() before Player.Ride()
+                if (fnActiveSelf && fn_get_gameObject) {
+                    void* go = fn_get_gameObject(st, mi_get_gameObject);
+                    if (!go || !IsUnityObjectAlive(go) || !fnActiveSelf(go, s_miActiveSelf)) continue;
                 }
+                LogVerbose("MOUNT", "GetSteedByType(%d) resolved cross-DLC steed prefab %p", steedType, st);
+                return st;
             }
         }
     }

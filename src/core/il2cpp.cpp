@@ -518,6 +518,22 @@ size_t FieldOffset(void* klass, const char* name) {
     return 0;
 }
 
+static bool s_hookBatching = false;
+static int  s_hookBatchCount = 0;
+
+void BeginHookBatch() {
+    s_hookBatching = true;
+    s_hookBatchCount = 0;
+}
+
+void EndHookBatch() {
+    if (!s_hookBatching) return;
+    s_hookBatching = false;
+    MH_STATUS st = MH_ApplyQueued();
+    Log("HookBatch: applied %d queued hooks -> %s", s_hookBatchCount, st == MH_OK ? "OK" : "FAILED");
+    s_hookBatchCount = 0;
+}
+
 bool HookMethod(void* klass, const char* name, int argc, void* detour, void** orig) {
     void* mi = FindMethod(klass, name, argc, false);
     void* p = MethodPtr(mi);
@@ -525,7 +541,15 @@ bool HookMethod(void* klass, const char* name, int argc, void* detour, void** or
         Log("HookMethod: method not found: %s/%d", name, argc);
         return false;
     }
-    bool ok = (MH_CreateHook(p, detour, orig) == MH_OK && MH_EnableHook(p) == MH_OK);
+    bool ok = false;
+    if (MH_CreateHook(p, detour, orig) == MH_OK) {
+        if (s_hookBatching) {
+            ok = (MH_QueueEnableHook(p) == MH_OK);
+            if (ok) ++s_hookBatchCount;
+        } else {
+            ok = (MH_EnableHook(p) == MH_OK);
+        }
+    }
     Log("HookMethod: %s/%d (%p) -> %s", name, argc, p, ok ? "OK" : "FAILED");
     return ok;
 }

@@ -828,6 +828,27 @@ void RenderModMenu() {
                 ImGui::EndTable();
             }
 
+            DrawSectionHeader(TR("SEC_QUICK_TELEPORT"));
+            if (BeginGrid("QuickTeleportGrid", 2)) {
+                GridCell(0, 2);
+                if (ImGui::Button(TR("BTN_TP_CAMPFIRE"), ImVec2(-FLT_MIN, 30.0f * scale))) {
+                    TeleportToCampfire();
+                }
+                GridCell(1, 2);
+                if (ImGui::Button(TR("BTN_TP_FARMLAND"), ImVec2(-FLT_MIN, 30.0f * scale))) {
+                    TeleportToNextFarmland();
+                }
+                GridCell(0, 2);
+                if (ImGui::Button(TR("BTN_TP_LEFT_WALL"), ImVec2(-FLT_MIN, 30.0f * scale))) {
+                    TeleportToLeftWall();
+                }
+                GridCell(1, 2);
+                if (ImGui::Button(TR("BTN_TP_RIGHT_WALL"), ImVec2(-FLT_MIN, 30.0f * scale))) {
+                    TeleportToRightWall();
+                }
+                ImGui::EndTable();
+            }
+
             DrawSectionHeader(TR("SEC_DIVINE_WEAPONS"));
             DrawAlignedText(ImVec4(0.85f, 0.75f, 0.50f, 1.0f), TR("TXT_WEAPONS_HINT"));
 
@@ -937,6 +958,21 @@ void RenderModMenu() {
             if (g_config.thorStrikes != prevThorStrikes || g_config.thorRange != prevThorRange || 
                 g_config.thorDamage != prevThorDmg || g_config.thorCooldown != prevThorCooldown) {
                 RefreshThorSettings();
+            }
+
+            ImGui::Spacing();
+            DrawAlignedText(ImVec4(1.00f, 0.72f, 0.22f, 1.0f), TR("SEC_RA"));
+            int prevRaBeams = g_config.raBeams;
+            float prevRaRange = g_config.raRange;
+            float prevRaDmg = g_config.raDamage;
+            float prevRaCooldown = g_config.raCooldown;
+            SliderIntSaved  (TR("SLD_RA_BEAMS"),    &g_config.raBeams,    1, 50, 8);
+            SliderFloatSaved(TR("SLD_RA_RANGE"),    &g_config.raRange,    0.5f, 5.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_RA_DMG"),      &g_config.raDamage,   0.5f, 5.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_RA_COOLDOWN"), &g_config.raCooldown, 0.1f, 1.0f, "%.2fx", 1.0f);
+            if (g_config.raBeams != prevRaBeams || g_config.raRange != prevRaRange ||
+                g_config.raDamage != prevRaDmg || g_config.raCooldown != prevRaCooldown) {
+                RefreshRaSettings();
             }
 
             DrawSectionHeader(TR("SEC_ECONOMY"));
@@ -1997,6 +2033,12 @@ void RenderModMenu() {
                     ToastToggle("CHK_TOP_BAR_HUD", g_config.showTopBarHud);
                     SaveConfig();
                 }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_ALWAYS_SHOW_CURSOR"), &g_config.alwaysShowCursor)) {
+                    LogAction("Modules", LogType::Action, "Always Show Cursor %s", g_config.alwaysShowCursor ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_ALWAYS_SHOW_CURSOR", g_config.alwaysShowCursor);
+                    SaveConfig();
+                }
                 ImGui::EndTable();
             }
 
@@ -2073,6 +2115,25 @@ void RenderModMenu() {
                 g_config.autoChopKey = autoChopKeyCodes[curAutoChopIdx];
                 SaveConfig();
             }
+
+            ImGui::Spacing();
+            const char* remoteBuyKeyNames[] = { "1", "2", "3", "4", "5", "6", "B", "R", "T", "F6", "F7", "F8", TR("KEY_NONE_OPT") };
+            const int   remoteBuyKeyCodes[] = { '1', '2', '3', '4', '5', '6', 'B', 'R', 'T', VK_F6, VK_F7, VK_F8, 0 };
+            auto DrawRemoteBuyKey = [&](const char* comboId, const char* labelKey, int& cfgKey) {
+                int idx = 12;
+                for (int k = 0; k < 13; ++k) {
+                    if (remoteBuyKeyCodes[k] == cfgKey) { idx = k; break; }
+                }
+                if (DrawLabeledCombo(comboId, labelKey, &idx, remoteBuyKeyNames, 13, 130.0f * scale)) {
+                    cfgKey = remoteBuyKeyCodes[idx];
+                    SaveConfig();
+                }
+            };
+            DrawRemoteBuyKey("##BuyArcherKeyCombo", "LBL_BUY_ARCHER_KEY", g_config.buyArcherKey);
+            DrawRemoteBuyKey("##BuyWorkerKeyCombo", "LBL_BUY_WORKER_KEY", g_config.buyWorkerKey);
+            DrawRemoteBuyKey("##BuyFarmerKeyCombo", "LBL_BUY_FARMER_KEY", g_config.buyFarmerKey);
+            DrawRemoteBuyKey("##BuyPikeKeyCombo",   "LBL_BUY_PIKE_KEY",   g_config.buyPikeKey);
+            DrawRemoteBuyKey("##BuyBarrelKeyCombo", "LBL_BUY_BARREL_KEY", g_config.buyBarrelKey);
 
 #if KE_ENABLE_MUSIC_HUB
             ImGui::Spacing();

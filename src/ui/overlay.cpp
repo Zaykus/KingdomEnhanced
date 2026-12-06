@@ -1,5 +1,6 @@
 #include "dx11_hook.h"
 #include <windows.h>
+#include <atomic>
 #include <d3d11.h>
 #include <d3d12.h>
 #include <dxgi1_2.h>
@@ -24,6 +25,7 @@ static inline void EmitHotkeyToggleToast(const char* key, bool state) {
 bool g_menuVisible = false;
 bool g_mapVisible = true;
 bool g_staminaVisible = true;
+std::atomic<float> g_overlayDisplayHeight{0.0f};
 
 // Forward render hooks
 void RenderModMenu();
@@ -116,15 +118,19 @@ typedef BOOL (WINAPI *t_ClipCursor)(const RECT* lpRect);
 static t_SetCursorPos o_SetCursorPos = nullptr;
 static t_ClipCursor   o_ClipCursor   = nullptr;
 
+static inline bool WantOverlayCursor() {
+    return g_menuVisible || (g_config.alwaysShowCursor && g_isGamePlaying && !g_isExiting);
+}
+
 static BOOL WINAPI hk_SetCursorPos(int X, int Y) {
-    if (g_menuVisible) {
-        return TRUE; // Block Unity from centering/locking cursor while menu is open
+    if (WantOverlayCursor()) {
+        return TRUE; // Block Unity from centering/locking cursor while menu or always-on cursor is active
     }
     return o_SetCursorPos ? o_SetCursorPos(X, Y) : SetCursorPos(X, Y);
 }
 
 static BOOL WINAPI hk_ClipCursor(const RECT* lpRect) {
-    if (g_menuVisible) {
+    if (WantOverlayCursor()) {
         return o_ClipCursor ? o_ClipCursor(nullptr) : TRUE; // Keep mouse completely unclipped
     }
     return o_ClipCursor ? o_ClipCursor(lpRect) : TRUE;
@@ -471,6 +477,11 @@ static LRESULT CALLBACK hk_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                     }
                     break;
             }
+        } else if (WantOverlayCursor()) {
+            if (msg == WM_SETCURSOR) {
+                SetCursor(LoadCursor(nullptr, IDC_ARROW));
+                return TRUE;
+            }
         }
     }
     return CallOrigWndProc(hwnd, msg, wParam, lParam);
@@ -689,7 +700,7 @@ static void RenderOverlayD3D12(IDXGISwapChain* sc) {
     g_lastQpc = now;
 
     // Synchronize mouse position and state
-    if (g_menuVisible && g_hwnd) {
+    if (WantOverlayCursor() && g_hwnd) {
         POINT pt;
         if (GetCursorPos(&pt) && ScreenToClient(g_hwnd, &pt)) {
             io.AddMousePosEvent((float)pt.x, (float)pt.y);
@@ -699,6 +710,7 @@ static void RenderOverlayD3D12(IDXGISwapChain* sc) {
     }
 
     io.MouseDrawCursor = false;
+    g_overlayDisplayHeight.store(io.DisplaySize.y, std::memory_order_relaxed);
 
     float effectiveScale = (g_config.uiScale < 0.75f || g_config.uiScale > 3.0f) ? 1.0f : g_config.uiScale;
     float effectiveFontScale = (g_config.fontScale < 0.5f || g_config.fontScale > 3.0f) ? 1.0f : g_config.fontScale;
@@ -732,7 +744,7 @@ static void RenderOverlayD3D12(IDXGISwapChain* sc) {
     RenderToastNotifications();
 
     // 6. In-Game Style Medieval Cursor
-    if (g_menuVisible) {
+    if (WantOverlayCursor()) {
         DrawMedievalGameCursor(ImGui::GetForegroundDrawList(), io.MousePos);
     }
 
@@ -994,7 +1006,7 @@ static void RenderOverlayD3D11(IDXGISwapChain* sc, const char* viaTag) {
     g_lastQpc = now;
 
     // Synchronize mouse position and state (scaled to backbuffer coordinates if DPI/aspect differs)
-    if (g_menuVisible && g_hwnd) {
+    if (WantOverlayCursor() && g_hwnd) {
         POINT pt;
         if (GetCursorPos(&pt) && ScreenToClient(g_hwnd, &pt)) {
             float mx = (float)pt.x;
@@ -1010,6 +1022,7 @@ static void RenderOverlayD3D11(IDXGISwapChain* sc, const char* viaTag) {
     }
 
     io.MouseDrawCursor = false;
+    g_overlayDisplayHeight.store(io.DisplaySize.y, std::memory_order_relaxed);
 
     AcquireSRWLockExclusive(&g_imguiLock);
 
@@ -1040,7 +1053,7 @@ static void RenderOverlayD3D11(IDXGISwapChain* sc, const char* viaTag) {
     RenderToastNotifications();
 
     // In-Game Style Medieval Cursor
-    if (g_menuVisible) {
+    if (WantOverlayCursor()) {
         DrawMedievalGameCursor(ImGui::GetForegroundDrawList(), io.MousePos);
     }
 

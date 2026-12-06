@@ -14,6 +14,11 @@ struct ConfigSettings {
     int dropGemsKey = 'G';
     int cutTreesKey = 'T';
     int autoChopKey = 0;         // 0 = Disabled by default
+    int buyArcherKey = '1';      // Remote Shop: Buy Archer (Bow)
+    int buyWorkerKey = '2';      // Remote Shop: Buy Worker (Hammer)
+    int buyFarmerKey = '3';      // Remote Shop: Buy Farmer (Scythe)
+    int buyPikeKey   = '4';      // Remote Shop: Buy Pike / Ninja / Javelin
+    int buyBarrelKey = '5';      // Remote Shop: Buy Explosive Barrel
     int dropCoinCount = 10;
     int dropGemCount = 2;
 
@@ -26,6 +31,7 @@ struct ConfigSettings {
     int  topBarKey = VK_F5;      // Hotkey to toggle Top-Center HUD (VK_F4 pairs with Monitor HUD, 0=Disabled)
     float topBarAlpha = 0.35f;   // Top-Center status bar background opacity (0.0 - 0.95)
     bool showNotifications = true; // Bottom-Right on-screen action toasts
+    bool alwaysShowCursor = false; // Keep mouse cursor visible in-game for direct map clicking
     bool autoBankOverflow = false; // Auto-deposit overflowing purse coins to Banker vault
     bool autoSweepCoinsToBank = false; // Auto-sweep ground coins to Banker vault
     bool enableHotkeys = true;
@@ -67,6 +73,12 @@ struct ConfigSettings {
     float thorRange = 1.0f;
     float thorDamage = 1.0f;
     float thorCooldown = 1.0f;
+
+    // Staff of Ra (Pharaoh Lands)
+    int raBeams = 8;
+    float raRange = 1.0f;
+    float raDamage = 1.0f;
+    float raCooldown = 1.0f;
 
     // Construction & Builders
     bool instantBuild = false;

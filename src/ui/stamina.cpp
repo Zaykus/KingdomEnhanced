@@ -1,4 +1,5 @@
 #include "stamina.h"
+#include <atomic>
 #include <cstdio>
 #include <cmath>
 #include <algorithm>
@@ -7,6 +8,8 @@
 #include "config.h"
 #include "fonts.h"
 #include "i18n.h"
+
+extern std::atomic<float> g_overlayDisplayHeight;
 
 struct StaminaView {
     float stamina = 1.0f;
@@ -317,12 +320,14 @@ void UpdateStaminaData() {
         if (IsUnityObjectAlive(cam) && fn_Camera_WorldToScreenPoint && mi_Camera_WorldToScreenPoint) {
             Vector3 sPos = fn_Camera_WorldToScreenPoint(cam, wPos, mi_Camera_WorldToScreenPoint);
             if (sPos.z > 0.0f && sPos.x >= 0.0f && sPos.x <= 10000.0f) {
-                scrX = sPos.x;
-                // Unity screen Y is from bottom. Flip to top and add 10px exactly like Abevol:
-                // uiPos.y = (Screen.height - screenPos.y) + 10.0f;
-                ImGuiIO& io = ImGui::GetIO();
-                scrY = (io.DisplaySize.y - sPos.y) + 10.0f;
-                hasPos = true;
+                float dispH = g_overlayDisplayHeight.load(std::memory_order_relaxed);
+                if (dispH > 0.0f) {
+                    scrX = sPos.x;
+                    // Unity screen Y is from bottom. Flip to top and add 10px exactly like Abevol:
+                    // uiPos.y = (Screen.height - screenPos.y) + 10.0f;
+                    scrY = (dispH - sPos.y) + 10.0f;
+                    hasPos = true;
+                }
             }
         }
     }

@@ -397,6 +397,22 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "LBL_DROP_GEM_KEY", { "Drop Gems Hotkey", "丢宝石热键", "보석 드롭 단축키", "Tecla Soltar Gemas", "Edelstein-Abwurftaste", "Touche Lâcher Gemmes", "مفتاح إسقاط الجواهر" } },
     { "LBL_CUT_TREES_KEY", { "Cut Selected Trees Hotkey", "砍伐已标记树木热键", "선택 나무 벌목 단축키", "Tecla Talar Árboles Marcados", "Taste Markierte Bäume fällen", "Touche Couper Arbres Marqués", "مفتاح قطع الأشجار المحددة" } },
     { "LBL_AUTO_CHOP_KEY", { "Auto-Chop Trees Toggle Hotkey", "自动瞬砍树木开关热键", "자동 벌목 토글 단축키", "Tecla Alternar Auto-Tala", "Taste Auto-Fällen umschalten", "Touche Basculer Coupe Auto", "مفتاح تبديل القطع التلقائي للأشجار" } },
+    { "SEC_QUICK_TELEPORT", { "Quick Teleport", "快捷传送", "빠른 순간이동", "Teletransporte Rápido", "Schnellreise", "Téléportation Rapide", "الانتقال السريع" } },
+    { "BTN_TP_CAMPFIRE", { "Town Center / Campfire", "城镇中心 / 篝火", "마을 중심 / 모닥불", "Centro / Hoguera", "Stadtzentrum / Lagerfeuer", "Centre-Ville / Feu de Camp", "وسط المدينة / النار" } },
+    { "BTN_TP_FARMLAND", { "Farmland (Cycle)", "农田 (循环切换)", "농경지 (순환)", "Granja (Ciclar)", "Bauernhof (Wechseln)", "Ferme (Suivante)", "المزارع (تبديل)" } },
+    { "BTN_TP_LEFT_WALL", { "Leftmost Wall", "最左侧城墙", "가장 왼쪽 성벽", "Muro Más Izquierdo", "Linkeste Mauer", "Mur le Plus à Gauche", "أقصى جدار يساراً" } },
+    { "BTN_TP_RIGHT_WALL", { "Rightmost Wall", "最右侧城墙", "가장 오른쪽 성벽", "Muro Más Derecho", "Rechteste Mauer", "Mur le Plus à Droite", "أقصى جدار يميناً" } },
+    { "CHK_ALWAYS_SHOW_CURSOR", { "Always Show Mouse Cursor", "始终显示鼠标指针 (直接操作地图)", "마우스 커서 항상 표시", "Mostrar Cursor Siempre", "Mauszeiger immer anzeigen", "Toujours Afficher le Curseur", "إظهار مؤشر الفأرة دائماً" } },
+    { "LBL_BUY_ARCHER_KEY", { "Remote Buy: Archer Hotkey", "远程购买: 弓箭手热键", "원격 구매: 궁수 단축키", "Compra Remota: Arquero", "Fernkauf: Bogenschütze", "Achat à Distance: Archer", "شراء عن بُعد: رامي السهام" } },
+    { "LBL_BUY_WORKER_KEY", { "Remote Buy: Worker Hotkey", "远程购买: 工人热键", "원격 구매: 일꾼 단축키", "Compra Remota: Constructor", "Fernkauf: Baumeister", "Achat à Distance: Ouvrier", "شراء عن بُعد: عامل البناء" } },
+    { "LBL_BUY_FARMER_KEY", { "Remote Buy: Farmer Hotkey", "远程购买: 农民热键", "원격 구매: 농부 단축키", "Compra Remota: Granjero", "Fernkauf: Bauer", "Achat à Distance: Fermier", "شراء عن بُعد: مزارع" } },
+    { "LBL_BUY_PIKE_KEY", { "Remote Buy: Pike / Ninja Hotkey", "远程购买: 长矛/忍者/标枪热键", "원격 구매: 창병/닌자 단축키", "Compra Remota: Piquero / Ninja", "Fernkauf: Pikenier / Ninja", "Achat à Distance: Piquier / Ninja", "شراء عن بُعد: حامل الرمح" } },
+    { "LBL_BUY_BARREL_KEY", { "Remote Buy: Fire Barrel Hotkey", "远程购买: 爆炸桶热键", "원격 구매: 화염통 단축키", "Compra Remota: Barril Explosivo", "Fernkauf: Feuerfass", "Achat à Distance: Baril Explosif", "شراء عن بُعد: برميل متفجر" } },
+    { "SEC_RA", { "Staff of Ra (Pharaoh Lands)", "拉之权杖 (法老之地)", "라의 지팡이 (파라오의 땅)", "Báculo de Ra (Tierra del Faraón)", "Stab des Ra (Pharaonenland)", "Bâton de Râ (Terres du Pharaon)", "عصا رع (أرض الفراعنة)" } },
+    { "SLD_RA_BEAMS", { "Solar Beams Fired", "太阳光束数量", "태양 광선 수", "Rayos Solares", "Sonnenstrahlen", "Rayons Solaires", "عدد أشعة الشمس" } },
+    { "SLD_RA_RANGE", { "Staff of Ra Range", "权杖攻击范围", "라의 지팡이 사거리", "Alcance de Ra", "Reichweite (Ra)", "Portée (Râ)", "مدى عصا رع" } },
+    { "SLD_RA_DMG", { "Staff of Ra Damage", "权杖伤害倍率", "라의 지팡이 피해량", "Daño de Ra", "Schaden (Ra)", "Dégâts (Râ)", "ضرر عصا رع" } },
+    { "SLD_RA_COOLDOWN", { "Staff of Ra Cooldown", "权杖冷却倍率", "라의 지팡이 쿨다운", "Recarga de Ra", "Abklingzeit (Ra)", "Recharge (Râ)", "انتظار عصا رع" } },
     { "SLD_DROP_COIN_AMT", { "Drop Coins Burst Amount", "单次丢币数量", "동전 드롭 개수", "Cantidad Monedas", "Münzenanzahl", "Quantité Pièces", "كمية إسقاط العملات بالدفعة" } },
     { "SLD_DROP_GEM_AMT", { "Drop Gems Burst Amount", "单次丢宝石数量", "보석 드롭 개수", "Cantidad Gemas", "Edelsteinanzahl", "Quantité Gemmes", "كمية إسقاط الجواهر بالدفعة" } },
 
@@ -625,6 +641,7 @@ const char* TR(const char* key) {
     const char* str = TR_RAW(key);
     if (g_currentLang == Lang::Arabic && str && HasArabic(str)) {
         static std::unordered_map<std::string, std::string> s_arabicShapedCache;
+        if (s_arabicShapedCache.size() > 1024) s_arabicShapedCache.clear();
         auto cached = s_arabicShapedCache.find(str);
         if (cached != s_arabicShapedCache.end()) {
             return cached->second.c_str();

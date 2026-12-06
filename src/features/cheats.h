@@ -58,6 +58,8 @@ void ApplyThorSettings(void* thorComp);
 void RefreshThorSettings();
 void UpdateActiveBagCoinsScale();
 void ReapplySpecialWeaponSettings();
+void RefreshRaSettings();
 int  GetActiveBiomeIndex();
 void ResetCheatsToVanilla();
 void ResetBankCache();
+void RemoteBuyShopUnit(int shopKind); // 0=Archer, 1=Worker, 2=Farmer, 3=Pike/Ninja/Javelin, 4=Explosive Barrel

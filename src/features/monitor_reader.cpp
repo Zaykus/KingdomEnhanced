@@ -3,6 +3,7 @@
 #include "il2cpp.h"
 #include "cheats.h"
 #include "config.h"
+#include <atomic>
 #include <cmath>
 #include <algorithm>
 #include <cstring>
@@ -223,7 +224,8 @@ static void* g_typeEraUpgrade = nullptr;
 static void* g_typeForge      = nullptr;
 static void* g_typeGemChest   = nullptr;
 
-static bool s_readerInited = false;
+static SRWLOCK s_readerInitLock = SRWLOCK_INIT;
+static std::atomic<bool> s_readerInited{false};
 
 static void* GetTypeObj(const char* name) {
     void* klass = FindClass("Assembly-CSharp", "", name);
@@ -234,7 +236,12 @@ static void* GetTypeObj(const char* name) {
 }
 
 void InitMonitorReader() {
-    if (s_readerInited) return;
+    if (s_readerInited.load(std::memory_order_acquire)) return;
+    AcquireSRWLockExclusive(&s_readerInitLock);
+    if (s_readerInited.load(std::memory_order_relaxed)) {
+        ReleaseSRWLockExclusive(&s_readerInitLock);
+        return;
+    }
 
     // Managers singleton & properties
     g_cManagers = FindClass("Assembly-CSharp", "", "Managers");
@@ -478,7 +485,8 @@ void InitMonitorReader() {
         HookMethod(cBC, "SpawnCitizenHouse", 0, (void*)hk_BCSpawnHouse, (void**)&o_BCSpawnHouse);
     }
 
-    s_readerInited = true;
+    s_readerInited.store(true, std::memory_order_release);
+    ReleaseSRWLockExclusive(&s_readerInitLock);
 }
 
 static void* GetManagersInstance() {
@@ -2018,8 +2026,9 @@ MonitorSnapshot GetMonitorSnapshotCopy() {
     return copy;
 }
 
-void TeleportMonarchTo(float targetX) {
-    QueueAction([=]() {
+void TeleportMonarchTo(float targetX, const char* label) {
+    std::string lbl = label ? label : "";
+    QueueAction([targetX, lbl]() {
         void* player = GetCurrentPlayer();
         if (!player || !fn_get_transform || !fn_get_position || !fn_set_position) return;
         void* tr = fn_get_transform(player, mi_get_transform);
@@ -2027,6 +2036,91 @@ void TeleportMonarchTo(float targetX) {
         Vector3 curPos = fn_get_position(tr, mi_get_position);
         Vector3 newPos = { targetX, curPos.y, curPos.z };
         fn_set_position(tr, newPos, mi_set_position);
-        LogAction("Teleport", LogType::Action, "Teleported Monarch to X=%.1f", targetX);
+        if (!lbl.empty()) {
+            LogAction("Teleport", LogType::Success, "Teleported to %s (X=%.1f)", lbl.c_str(), targetX);
+        } else {
+            LogAction("Teleport", LogType::Action, "Teleported Monarch to X=%.1f", targetX);
+        }
     });
+}
+
+void TeleportToCampfire() {
+    MonitorSnapshot snap = GetMonitorSnapshotCopy();
+    if (snap.hasCastleX) {
+        TeleportMonarchTo(snap.castleX, "Town Center");
+        return;
+    }
+    for (const auto& pt : snap.points) {
+        if (pt.key == "campfire" || pt.key == "castle") {
+            TeleportMonarchTo(pt.x, "Town Center");
+            return;
+        }
+    }
+    LogAction("Teleport", LogType::Error, "Town Center / Campfire not found");
+}
+
+void TeleportToLeftWall() {
+    MonitorSnapshot snap = GetMonitorSnapshotCopy();
+    bool found = false;
+    float minX = 1e9f;
+    for (const auto& pt : snap.points) {
+        if (pt.key == "wall") {
+            if (!found || pt.x < minX) { minX = pt.x; found = true; }
+        }
+    }
+    if (found) {
+        TeleportMonarchTo(minX, "Leftmost Wall");
+    } else {
+        LogAction("Teleport", LogType::Info, "No standing walls found");
+    }
+}
+
+void TeleportToRightWall() {
+    MonitorSnapshot snap = GetMonitorSnapshotCopy();
+    bool found = false;
+    float maxX = -1e9f;
+    for (const auto& pt : snap.points) {
+        if (pt.key == "wall") {
+            if (!found || pt.x > maxX) { maxX = pt.x; found = true; }
+        }
+    }
+    if (found) {
+        TeleportMonarchTo(maxX, "Rightmost Wall");
+    } else {
+        LogAction("Teleport", LogType::Info, "No standing walls found");
+    }
+}
+
+void TeleportToNextFarmland() {
+    static int s_farmCycleIdx = 0;
+    static int s_lastFarmIsland = -1;
+    MonitorSnapshot snap = GetMonitorSnapshotCopy();
+    if (snap.island != s_lastFarmIsland) {
+        s_farmCycleIdx = 0;
+        s_lastFarmIsland = snap.island;
+    }
+    std::vector<float> farms;
+    for (const auto& pt : snap.points) {
+        if (pt.key == "farmhouse" || pt.key == "farmland") {
+            farms.push_back(pt.x);
+        }
+    }
+    if (farms.empty()) {
+        LogAction("Teleport", LogType::Info, "No farmlands found on this island");
+        return;
+    }
+    std::sort(farms.begin(), farms.end());
+    // Deduplicate overlapping farmhouse/farmland points within 6m
+    std::vector<float> uniqueFarms;
+    for (float x : farms) {
+        if (uniqueFarms.empty() || std::abs(x - uniqueFarms.back()) > 6.0f) {
+            uniqueFarms.push_back(x);
+        }
+    }
+    int count = (int)uniqueFarms.size();
+    int idx = s_farmCycleIdx % count;
+    s_farmCycleIdx = (idx + 1) % count;
+    char buf[64];
+    snprintf(buf, sizeof(buf), "Farmland %d/%d", idx + 1, count);
+    TeleportMonarchTo(uniqueFarms[idx], buf);
 }

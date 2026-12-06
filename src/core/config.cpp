@@ -83,6 +83,11 @@ void LoadConfig() {
     g_config.dropGemsKey   = GetPrivateProfileIntA("Keybinds", "DropGemsKey", 'G', g_iniPath);
     g_config.cutTreesKey       = GetPrivateProfileIntA("Keybinds", "CutTreesKey", 'T', g_iniPath);
     g_config.autoChopKey       = GetPrivateProfileIntA("Keybinds", "AutoChopKey", 0, g_iniPath);
+    g_config.buyArcherKey      = GetPrivateProfileIntA("Keybinds", "BuyArcherKey", '1', g_iniPath);
+    g_config.buyWorkerKey      = GetPrivateProfileIntA("Keybinds", "BuyWorkerKey", '2', g_iniPath);
+    g_config.buyFarmerKey      = GetPrivateProfileIntA("Keybinds", "BuyFarmerKey", '3', g_iniPath);
+    g_config.buyPikeKey        = GetPrivateProfileIntA("Keybinds", "BuyPikeKey", '4', g_iniPath);
+    g_config.buyBarrelKey      = GetPrivateProfileIntA("Keybinds", "BuyBarrelKey", '5', g_iniPath);
 #if KE_ENABLE_MUSIC_HUB
     g_config.musicPlayPauseKey = GetPrivateProfileIntA("Keybinds", "MusicPlayPauseKey", 0, g_iniPath);
     g_config.musicNextKey      = GetPrivateProfileIntA("Keybinds", "MusicNextKey", 0, g_iniPath);
@@ -104,6 +109,7 @@ void LoadConfig() {
     g_config.topBarAlpha = (float)atof(buf);
     if (g_config.topBarAlpha < 0.0f || g_config.topBarAlpha > 1.0f) g_config.topBarAlpha = 0.35f;
     g_config.showNotifications = GetPrivateProfileIntA("Modules", "ShowNotifications", 1, g_iniPath) != 0;
+    g_config.alwaysShowCursor  = GetPrivateProfileIntA("Modules", "AlwaysShowCursor", 0, g_iniPath) != 0;
     g_config.autoBankOverflow  = GetPrivateProfileIntA("Modules", "AutoBankOverflow", 0, g_iniPath) != 0;
     g_config.autoSweepCoinsToBank = GetPrivateProfileIntA("Modules", "AutoSweepCoinsToBank", 0, g_iniPath) != 0;
     g_config.enableHotkeys    = GetPrivateProfileIntA("Modules", "EnableHotkeys", 1, g_iniPath) != 0;
@@ -191,6 +197,21 @@ void LoadConfig() {
     GetPrivateProfileStringA("Cheats", "ThorCooldown", "1.0", buf, sizeof(buf), g_iniPath);
     g_config.thorCooldown = (float)atof(buf);
     if (g_config.thorCooldown < 0.05f || g_config.thorCooldown > 5.0f) g_config.thorCooldown = 1.0f;
+
+    g_config.raBeams = GetPrivateProfileIntA("Cheats", "RaBeams", 8, g_iniPath);
+    if (g_config.raBeams < 1 || g_config.raBeams > 50) g_config.raBeams = 8;
+
+    GetPrivateProfileStringA("Cheats", "RaRange", "1.0", buf, sizeof(buf), g_iniPath);
+    g_config.raRange = (float)atof(buf);
+    if (g_config.raRange < 0.2f || g_config.raRange > 10.0f) g_config.raRange = 1.0f;
+
+    GetPrivateProfileStringA("Cheats", "RaDamage", "1.0", buf, sizeof(buf), g_iniPath);
+    g_config.raDamage = (float)atof(buf);
+    if (g_config.raDamage < 0.2f || g_config.raDamage > 10.0f) g_config.raDamage = 1.0f;
+
+    GetPrivateProfileStringA("Cheats", "RaCooldown", "1.0", buf, sizeof(buf), g_iniPath);
+    g_config.raCooldown = (float)atof(buf);
+    if (g_config.raCooldown < 0.05f || g_config.raCooldown > 5.0f) g_config.raCooldown = 1.0f;
 
     // Construction
     g_config.instantBuild  = GetPrivateProfileIntA("Construction", "InstantBuild", 0, g_iniPath) != 0;
@@ -378,19 +399,21 @@ void SaveConfig(bool explicitSave) {
     fprintf(f, "[General]\nLanguage=%s\n\n", langStr);
 
 #if KE_ENABLE_MUSIC_HUB
-    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nMusicPlayPauseKey=%d\nMusicNextKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
+    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nBuyArcherKey=%d\nBuyWorkerKey=%d\nBuyFarmerKey=%d\nBuyPikeKey=%d\nBuyBarrelKey=%d\nMusicPlayPauseKey=%d\nMusicNextKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
         g_config.menuKey, g_config.mapKey, g_config.staminaKey,
         g_config.dropCoinsKey, g_config.dropGemsKey, g_config.cutTreesKey, g_config.autoChopKey, g_config.topBarKey,
+        g_config.buyArcherKey, g_config.buyWorkerKey, g_config.buyFarmerKey, g_config.buyPikeKey, g_config.buyBarrelKey,
         g_config.musicPlayPauseKey, g_config.musicNextKey,
         g_config.dropCoinCount, g_config.dropGemCount);
 #else
-    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
+    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nBuyArcherKey=%d\nBuyWorkerKey=%d\nBuyFarmerKey=%d\nBuyPikeKey=%d\nBuyBarrelKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
         g_config.menuKey, g_config.mapKey, g_config.staminaKey,
         g_config.dropCoinsKey, g_config.dropGemsKey, g_config.cutTreesKey, g_config.autoChopKey, g_config.topBarKey,
+        g_config.buyArcherKey, g_config.buyWorkerKey, g_config.buyFarmerKey, g_config.buyPikeKey, g_config.buyBarrelKey,
         g_config.dropCoinCount, g_config.dropGemCount);
 #endif
 
-    fprintf(f, "[Modules]\nEnableMinimap=%d\nEnableStaminaBar=%d\nStaminaStyle=%d\nStaminaPosMode=%d\nShowMonitorHud=%d\nShowTopBarHud=%d\nTopBarAlpha=%.2f\nShowNotifications=%d\nAutoBankOverflow=%d\nAutoSweepCoinsToBank=%d\nEnableHotkeys=%d\nBoldFont=%d\nVerboseLogs=%d\nUIScale=%.2f\nFontScale=%.2f\nPersistAcrossCampaigns=%d\n\n",
+    fprintf(f, "[Modules]\nEnableMinimap=%d\nEnableStaminaBar=%d\nStaminaStyle=%d\nStaminaPosMode=%d\nShowMonitorHud=%d\nShowTopBarHud=%d\nTopBarAlpha=%.2f\nShowNotifications=%d\nAlwaysShowCursor=%d\nAutoBankOverflow=%d\nAutoSweepCoinsToBank=%d\nEnableHotkeys=%d\nBoldFont=%d\nVerboseLogs=%d\nUIScale=%.2f\nFontScale=%.2f\nPersistAcrossCampaigns=%d\n\n",
         g_config.enableMinimap ? 1 : 0,
         g_config.enableStaminaBar ? 1 : 0,
         g_config.staminaStyle,
@@ -399,6 +422,7 @@ void SaveConfig(bool explicitSave) {
         g_config.showTopBarHud ? 1 : 0,
         g_config.topBarAlpha,
         g_config.showNotifications ? 1 : 0,
+        g_config.alwaysShowCursor ? 1 : 0,
         g_config.autoBankOverflow ? 1 : 0,
         g_config.autoSweepCoinsToBank ? 1 : 0,
         g_config.enableHotkeys ? 1 : 0,
@@ -408,7 +432,7 @@ void SaveConfig(bool explicitSave) {
         g_config.fontScale,
         g_config.persistAcrossCampaigns ? 1 : 0);
 
-    fprintf(f, "[Cheats]\nGodMode=%d\nInvincibleArmy=%d\nInfiniteStamina=%d\nNoToolCooldowns=%d\nMountNoCooldown=%d\nOneCoinEverything=%d\nBigBag=%d\nBigBagCapacity=%d\nSpeedIndex=%d\nSpeedMultiplier=%.2f\nPlayerSize=%.2f\nGameSpeed=%.2f\nSpawnUnitCount=%d\nSpawnAtCampfire=%d\nCoinScale=%.2f\nCoinIncomeMult=%.2f\nBagDropMult=%.2f\nCampSpawnRateMult=%.2f\nArtemisArrowCount=%d\nArtemisRange=%.2f\nArtemisDamage=%.2f\nThorStrikes=%d\nThorRange=%.2f\nThorDamage=%.2f\nThorCooldown=%.2f\n\n",
+    fprintf(f, "[Cheats]\nGodMode=%d\nInvincibleArmy=%d\nInfiniteStamina=%d\nNoToolCooldowns=%d\nMountNoCooldown=%d\nOneCoinEverything=%d\nBigBag=%d\nBigBagCapacity=%d\nSpeedIndex=%d\nSpeedMultiplier=%.2f\nPlayerSize=%.2f\nGameSpeed=%.2f\nSpawnUnitCount=%d\nSpawnAtCampfire=%d\nCoinScale=%.2f\nCoinIncomeMult=%.2f\nBagDropMult=%.2f\nCampSpawnRateMult=%.2f\nArtemisArrowCount=%d\nArtemisRange=%.2f\nArtemisDamage=%.2f\nThorStrikes=%d\nThorRange=%.2f\nThorDamage=%.2f\nThorCooldown=%.2f\nRaBeams=%d\nRaRange=%.2f\nRaDamage=%.2f\nRaCooldown=%.2f\n\n",
         g_config.godMode ? 1 : 0,
         g_config.invincibleArmy ? 1 : 0,
         g_config.infiniteStamina ? 1 : 0,
@@ -433,7 +457,11 @@ void SaveConfig(bool explicitSave) {
         g_config.thorStrikes,
         g_config.thorRange,
         g_config.thorDamage,
-        g_config.thorCooldown);
+        g_config.thorCooldown,
+        g_config.raBeams,
+        g_config.raRange,
+        g_config.raDamage,
+        g_config.raCooldown);
 
     fprintf(f, "[Construction]\nInstantBuild=%d\nHyperBuilders=%d\nBuilderSpeed=%.2f\nBuilderEfficiency=%.2f\nLargerCamps=%d\n\n",
         g_config.instantBuild ? 1 : 0,

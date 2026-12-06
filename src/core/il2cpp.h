@@ -152,6 +152,8 @@ void* FindMethodByParam(void* klass, const char* name, int argc, const char* fir
 void* MethodPtr(void* mi);
 size_t FieldOffset(void* klass, const char* name);
 void* FindField(void* klass, const char* name);
+void BeginHookBatch();
+void EndHookBatch();
 bool HookMethod(void* klass, const char* name, int argc, void* detour, void** orig);
 
 // Generic IL2CPP Field Access Template Helpers

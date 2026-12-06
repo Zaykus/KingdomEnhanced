@@ -1,4 +1,5 @@
 #include "cheats.h"
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -791,6 +792,8 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
         ResetWalletCache();
         ResetSteedSpeedCache();
         ResetBankCache();
+        extern void ResetDroppableCurrencyCache();
+        ResetDroppableCurrencyCache();
         extern void ResetSpawnerCaches();
         ResetSpawnerCaches();
         extern void ResetLabTransitionCaches();
@@ -1187,6 +1190,20 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
                       TR_RAW(g_config.autoChopTrees ? "STATE_ON" : "STATE_OFF"));
         }
 
+        // Remote Shop Instant Buy hotkeys
+        static bool buyWasDown[5] = { false, false, false, false, false };
+        const int buyKeys[5] = {
+            g_config.buyArcherKey, g_config.buyWorkerKey, g_config.buyFarmerKey,
+            g_config.buyPikeKey,   g_config.buyBarrelKey
+        };
+        for (int b = 0; b < 5; ++b) {
+            bool bDown = buyKeys[b] ? ((GetAsyncKeyState(buyKeys[b]) & 0x8000) != 0) : false;
+            if (bDown && !buyWasDown[b] && !g_menuVisible) {
+                RemoteBuyShopUnit(b);
+            }
+            buyWasDown[b] = bDown;
+        }
+
 #if KE_ENABLE_MUSIC_HUB
         static bool mppWasDown = false, mnxWasDown = false;
         bool mppDown = g_config.musicPlayPauseKey ? ((GetAsyncKeyState(g_config.musicPlayPauseKey) & 0x8000) != 0) : false;
@@ -1221,6 +1238,14 @@ static t_ThorTriggerAbility o_ThorTriggerAbility = nullptr;
 static void hk_ThorTriggerAbility(void* self, const void* mi) {
     ApplyThorSettings(self);
     if (o_ThorTriggerAbility) o_ThorTriggerAbility(self, mi);
+}
+
+void ApplyRaSettings(void* raComp);
+typedef void (*t_RaTriggerAbility)(void* self, const void* mi);
+static t_RaTriggerAbility o_RaTriggerAbility = nullptr;
+static void hk_RaTriggerAbility(void* self, const void* mi) {
+    ApplyRaSettings(self);
+    if (o_RaTriggerAbility) o_RaTriggerAbility(self, mi);
 }
 
 // Forward declarations for Worker siege safety
@@ -1398,6 +1423,7 @@ static void hk_PayableSelect(void* self, void* player, const void* mi) {
 
 void InitFeatures() {
     Log("InitFeatures: resolving game classes & methods...");
+    BeginHookBatch();
 
     void* cPlayer = FindClass("Assembly-CSharp", "", "Player");
     if (cPlayer) {
@@ -1510,6 +1536,12 @@ void InitFeatures() {
         Log("InitFeatures: ThorItem.TriggerItemAbility hooked");
     }
 
+    void* cRa = FindClass("Assembly-CSharp", "", "StaffOfRa");
+    if (cRa) {
+        HookMethod(cRa, "TriggerItemAbility", 0, (void*)hk_RaTriggerAbility, (void**)&o_RaTriggerAbility);
+        Log("InitFeatures: StaffOfRa.TriggerItemAbility hooked");
+    }
+
     void* cWorkerHook = FindClass("Assembly-CSharp", "", "Worker");
     if (cWorkerHook) {
         off_workerWorkTime = FieldOffset(cWorkerHook, "workTime");
@@ -1609,33 +1641,41 @@ void InitFeatures() {
 
     InitHardFeatures();
     InitLabFeatures();
+    extern void InitMonitorReader();
+    InitMonitorReader();
 
+    EndHookBatch();
     Log("InitFeatures: complete!");
 }
 
 int GetGameState() {
     if (g_isExiting) return -1;
 
+    static SRWLOCK s_gsInitLock = SRWLOCK_INIT;
     static void* s_cMgr = nullptr;
     static void* s_mi_get_Inst = nullptr;
     static void* s_mi_get_game = nullptr;
     static size_t s_off_game = 0;
     static void* s_mi_get_state = nullptr;
-    static bool s_inited = false;
-    if (!s_inited) {
-        s_cMgr = FindClass("Assembly-CSharp", "", "Managers");
-        if (s_cMgr) {
-            s_mi_get_Inst = FindMethod(s_cMgr, "get_Inst", 0);
-            s_mi_get_game = FindMethod(s_cMgr, "get_game", 0);
-            s_off_game = FieldOffset(s_cMgr, "game");
-            if (!s_off_game) s_off_game = FieldOffset(s_cMgr, "_game");
-            if (!s_off_game) s_off_game = FieldOffset(s_cMgr, "<game>k__BackingField");
+    static std::atomic<bool> s_inited{false};
+    if (!s_inited.load(std::memory_order_acquire)) {
+        AcquireSRWLockExclusive(&s_gsInitLock);
+        if (!s_inited.load(std::memory_order_relaxed)) {
+            s_cMgr = FindClass("Assembly-CSharp", "", "Managers");
+            if (s_cMgr) {
+                s_mi_get_Inst = FindMethod(s_cMgr, "get_Inst", 0);
+                s_mi_get_game = FindMethod(s_cMgr, "get_game", 0);
+                s_off_game = FieldOffset(s_cMgr, "game");
+                if (!s_off_game) s_off_game = FieldOffset(s_cMgr, "_game");
+                if (!s_off_game) s_off_game = FieldOffset(s_cMgr, "<game>k__BackingField");
+            }
+            void* cGame = FindClass("Assembly-CSharp", "", "Game");
+            if (cGame) {
+                s_mi_get_state = FindMethod(cGame, "get_state", 0);
+            }
+            s_inited.store(true, std::memory_order_release);
         }
-        void* cGame = FindClass("Assembly-CSharp", "", "Game");
-        if (cGame) {
-            s_mi_get_state = FindMethod(cGame, "get_state", 0);
-        }
-        s_inited = true;
+        ReleaseSRWLockExclusive(&s_gsInitLock);
     }
 
     if (!s_mi_get_Inst) return 2; // fallback Playing if unresolved
@@ -3758,8 +3798,8 @@ void ApplyArtemisSettings(void* weaponComp) {
     // In Kingdom Two Crowns, Artemis Bow is the concrete class ArtemisBow : ItemOfPower
     void* cArtemis = FindClass("Assembly-CSharp", "", "ArtemisBow");
     if (!cArtemis) cArtemis = FindClass("Assembly-CSharp", "", "BowOfArtemis");
-    if (!cArtemis) cArtemis = FindClass("Assembly-CSharp", "", "ItemOfPower");
     if (!cArtemis) return;
+    if (*(void**)weaponComp != cArtemis) return;
 
     // Arrow count: _arrowsToFire (int)
     static size_t off_arrows = 0;
@@ -3857,7 +3897,7 @@ void ApplyThorSettings(void* thorComp) {
 
     void* cThor = FindClass("Assembly-CSharp", "", "ThorItem");
     void* cItemPower = FindClass("Assembly-CSharp", "", "ItemOfPower");
-    if (!cThor) return;
+    if (!cThor || *(void**)thorComp != cThor) return;
 
     if (!off_thorStrikes) {
         off_thorStrikes = FieldOffset(cThor, "_numberOfLightningStrikes");
@@ -3932,11 +3972,96 @@ void RefreshThorSettings() {
     });
 }
 
+void ApplyRaSettings(void* raComp) {
+    if (!raComp || !IsUnityObjectAlive(raComp)) return;
+
+    static void* s_cRa = nullptr;
+    static void* s_cItemPower = nullptr;
+    static size_t off_raBeams = 0;
+    static size_t off_raRange = 0;
+    static size_t off_raDmg = 0;
+    static size_t off_raCooldown = 0;
+    static int   s_baseRaBeams = 0;
+    static float s_baseRaRange = 0.0f;
+    static int   s_baseRaDmg = 0;
+    static float s_baseRaCooldown = 0.0f;
+
+    if (!s_cRa) {
+        s_cRa = FindClass("Assembly-CSharp", "", "StaffOfRa");
+        s_cItemPower = FindClass("Assembly-CSharp", "", "ItemOfPower");
+        if (s_cRa) {
+            off_raBeams = FieldOffset(s_cRa, "_beamsToFire");
+            off_raRange = FieldOffset(s_cRa, "_abilityRange");
+            off_raDmg   = FieldOffset(s_cRa, "_damagePerBeam");
+        }
+        if (s_cItemPower) {
+            off_raCooldown = FieldOffset(s_cItemPower, "_itemCooldown");
+            if (!off_raCooldown) off_raCooldown = FieldOffset(s_cItemPower, "itemCooldown");
+        }
+    }
+    if (!s_cRa || *(void**)raComp != s_cRa) return;
+
+    if (off_raBeams) {
+        int cur = *(int*)((char*)raComp + off_raBeams);
+        if (s_baseRaBeams == 0 && cur > 0) s_baseRaBeams = cur;
+        if (g_config.raBeams > 0) {
+            *(int*)((char*)raComp + off_raBeams) = g_config.raBeams;
+        }
+    }
+    if (off_raRange) {
+        float cur = *(float*)((char*)raComp + off_raRange);
+        if (s_baseRaRange == 0.0f && cur > 0.5f) s_baseRaRange = cur;
+        if (s_baseRaRange > 0.0f && g_config.raRange > 0.05f) {
+            *(float*)((char*)raComp + off_raRange) = s_baseRaRange * g_config.raRange;
+        }
+    }
+    if (off_raDmg) {
+        int cur = *(int*)((char*)raComp + off_raDmg);
+        if (s_baseRaDmg == 0 && cur > 0) s_baseRaDmg = cur;
+        if (s_baseRaDmg > 0 && g_config.raDamage > 0.05f) {
+            int newDmg = (int)std::round((float)s_baseRaDmg * g_config.raDamage);
+            if (newDmg < 1) newDmg = 1;
+            *(int*)((char*)raComp + off_raDmg) = newDmg;
+        }
+    }
+    if (off_raCooldown) {
+        float cur = *(float*)((char*)raComp + off_raCooldown);
+        if (s_baseRaCooldown == 0.0f && cur > 0.1f) s_baseRaCooldown = cur;
+        if (s_baseRaCooldown > 0.0f && g_config.raCooldown > 0.02f) {
+            *(float*)((char*)raComp + off_raCooldown) = s_baseRaCooldown * g_config.raCooldown;
+        }
+    }
+}
+
+void RefreshRaSettings() {
+    QueueAction([]() {
+        if (s_currentWeaponComp) {
+            ApplyRaSettings(s_currentWeaponComp);
+        }
+        static void* s_typeRa = nullptr;
+        if (!s_typeRa) {
+            void* c = FindClass("Assembly-CSharp", "", "StaffOfRa");
+            if (c) s_typeRa = il2cpp_type_get_object(il2cpp_class_get_type(c));
+        }
+        if (s_typeRa && fn_FindAll) {
+            void* arr = fn_FindAll(s_typeRa, mi_FindAll);
+            if (arr) {
+                unsigned count = il2cpp_array_length(arr);
+                void** items = (void**)((char*)arr + 0x20);
+                for (unsigned i = 0; i < count; i++) {
+                    if (items[i]) ApplyRaSettings(items[i]);
+                }
+            }
+        }
+    });
+}
+
 void ReapplySpecialWeaponSettings() {
     QueueAction([]() {
         if (s_currentWeaponComp) {
             ApplyArtemisSettings(s_currentWeaponComp);
             ApplyThorSettings(s_currentWeaponComp);
+            ApplyRaSettings(s_currentWeaponComp);
         }
     });
 }
@@ -3948,23 +4073,27 @@ void TriggerSpecialWeapon() {
         return;
     }
 
-    // Apply Artemis and Thor config before firing
+    // Apply Artemis, Thor, and Staff of Ra config before firing
     if (s_currentWeaponComp) {
         ApplyArtemisSettings(s_currentWeaponComp);
         ApplyThorSettings(s_currentWeaponComp);
+        ApplyRaSettings(s_currentWeaponComp);
     }
 
-    // 1. If monarch has ItemBasedRulerAbility, invoke Activate() and OnAnimUseItem() natively
+    // 1. If monarch has ItemBasedRulerAbility, invoke Activate() natively
+    // NOTE: Do NOT also call OnAnimUseItem() immediately after Activate() — Activate() triggers the
+    // APSpecial animation which natively invokes OnAnimUseItem() -> TriggerItemAbility() once.
+    // Calling both fired every Divine Weapon TWICE simultaneously (crashing StaffOfRa's coroutine!).
     if (s_currentWeaponIbra && s_classItemAbility) {
+        static size_t s_offAnimRunning = 0;
+        if (!s_offAnimRunning) s_offAnimRunning = FieldOffset(s_classItemAbility, "_isAbilityAnimationRunning");
+        if (s_offAnimRunning && *(bool*)((char*)s_currentWeaponIbra + s_offAnimRunning)) {
+            return; // Ability animation already in progress; avoid double-firing
+        }
         void* mi_Activate = FindMethod(s_classItemAbility, "Activate", 0);
-        void* mi_OnAnimUse = FindMethod(s_classItemAbility, "OnAnimUseItem", 0);
         if (mi_Activate) {
             void* exc = nullptr;
             il2cpp_runtime_invoke(mi_Activate, s_currentWeaponIbra, nullptr, &exc);
-            if (mi_OnAnimUse) {
-                void* exc2 = nullptr;
-                il2cpp_runtime_invoke(mi_OnAnimUse, s_currentWeaponIbra, nullptr, &exc2);
-            }
             if (!exc) {
                 LogAction("SpecialWeapon", LogType::Success, "Activated %s ability!", GetWeaponEnglishName(s_currentWeaponType));
                 return;
@@ -4533,9 +4662,22 @@ static void hk_DroppableCurrencyOnEnable(void* self, const void* mi) {
     if (o_DroppableCurrencyOnEnable) o_DroppableCurrencyOnEnable(self, mi);
     if (self && !g_isExiting) {
         AcquireSRWLockExclusive(&s_coinCacheLock);
+        if (s_liveDroppableCurrencies.size() > 512) {
+            for (auto it = s_liveDroppableCurrencies.begin(); it != s_liveDroppableCurrencies.end(); ) {
+                if (!*it || !IsUnityObjectAlive(*it)) it = s_liveDroppableCurrencies.erase(it);
+                else ++it;
+            }
+        }
         s_liveDroppableCurrencies.insert(self);
         ReleaseSRWLockExclusive(&s_coinCacheLock);
     }
+}
+
+void ResetDroppableCurrencyCache() {
+    AcquireSRWLockExclusive(&s_coinCacheLock);
+    s_liveDroppableCurrencies.clear();
+    s_coinSeededKingdom = nullptr;
+    ReleaseSRWLockExclusive(&s_coinCacheLock);
 }
 
 static void hk_DroppableCurrencyOnDisable(void* self, const void* mi) {
@@ -5490,11 +5632,15 @@ void CompleteAndLaunchBoat() {
             if (wp) TryFundWreck(wp);
 
             // Scan Payable components in scene if wharf is still missing
-            // IMPORTANT: Exclude BoatSailPosition (triggers immediate SailAway), BoatSummoningBell (rings bell prematurely / cooldown),
-            // and PayableBoat so Knight boarding & summoning bell stay intact!
+            // IMPORTANT: Exclude BoatSailPosition (and any PayableUpgrade on its GameObject — upgrading the wooden
+            // dock early causes Castle6's CatchupToLevel to NRE before SetupShieldShops(), skipping all 4 Knights!),
+            // BoatSummoningBell, and PayableBoat so Knight recruitment & boarding stay intact!
             if (cPayable && fn_FindAll) {
                 void* cBell = FindClass("Assembly-CSharp", "", "BoatSummoningBell");
                 void* cPayableBoat = FindClass("Assembly-CSharp", "", "PayableBoat");
+                void* tBSP = cBSP ? il2cpp_type_get_object(il2cpp_class_get_type(cBSP)) : nullptr;
+                void* tBell = cBell ? il2cpp_type_get_object(il2cpp_class_get_type(cBell)) : nullptr;
+                void* bspGO = (bsp && IsUnityObjectAlive(bsp) && fn_get_gameObject) ? fn_get_gameObject(bsp, mi_get_gameObject) : nullptr;
                 void* tPayable = il2cpp_type_get_object(il2cpp_class_get_type(cPayable));
                 if (tPayable) {
                     void* arr = fn_FindAll(tPayable, mi_FindAll);
@@ -5507,10 +5653,15 @@ void CompleteAndLaunchBoat() {
                             void* itemKlass = *(void**)item;
                             if (itemKlass && (itemKlass == cBSP || itemKlass == cBell || itemKlass == cPayableBoat)) continue;
                             void* go = fn_get_gameObject ? fn_get_gameObject(item, mi_get_gameObject) : nullptr;
+                            if (go && bspGO && go == bspGO) continue;
+                            if (go && fn_GetComponent) {
+                                if (tBSP && fn_GetComponent(go, tBSP, mi_GetComponent)) continue;
+                                if (tBell && fn_GetComponent(go, tBell, mi_GetComponent)) continue;
+                            }
                             std::string goName = SafeGetObjectName(go);
-                            if (goName.find("sail") != std::string::npos || goName.find("bell") != std::string::npos) continue;
-                            if (goName.find("boat") != std::string::npos ||
-                                goName.find("wreck") != std::string::npos ||
+                            if (goName.find("sail") != std::string::npos || goName.find("bell") != std::string::npos ||
+                                goName.find("dock") != std::string::npos || goName.find("pier") != std::string::npos) continue;
+                            if (goName.find("wreck") != std::string::npos ||
                                 goName.find("wharf") != std::string::npos ||
                                 goName.find("ship") != std::string::npos) {
                                 TryFundWreck(item);
@@ -5966,6 +6117,187 @@ void CutSelectedTrees() {
         } else {
             LogAction("CutTrees", LogType::Info, "%s", TR_RAW("TOAST_CUT_SELECTED_NONE"));
         }
+    });
+}
+
+void RemoteBuyShopUnit(int shopKind) {
+    QueueAction([shopKind]() {
+        EnsureAttached();
+        EnsureWalletMethods();
+        void* player = GetCurrentPlayer();
+        if (!player || !IsUnityObjectAlive(player) || !fn_FindAll || !mi_FindAll) return;
+
+        static const char* kShopNames[5] = { "Archer", "Worker", "Farmer", "Pike", "Explosive Barrel" };
+        const char* unitLabel = (shopKind >= 0 && shopKind < 5) ? kShopNames[shopKind] : "Unit";
+
+        static void* s_typePayableShop = nullptr;
+        static void* s_typeWorkshopBarrel = nullptr;
+        static void* s_typeShopTag = nullptr;
+        static size_t s_offShopTagType = 0;
+        static size_t s_offInteractingPlayer = 0;
+        static void* s_miShopCanPay = nullptr;
+        static void* s_miShopPay = nullptr;
+        static void* s_miBarrelCanPay = nullptr;
+        static void* s_miBarrelPay = nullptr;
+        static void* s_miGetPrice = nullptr;
+        static bool s_rsInited = false;
+        if (!s_rsInited) {
+            void* cShop = FindClass("Assembly-CSharp", "", "PayableShop");
+            if (cShop) {
+                s_typePayableShop = il2cpp_type_get_object(il2cpp_class_get_type(cShop));
+                s_miShopCanPay    = FindMethod(cShop, "CanPay", 1);
+                s_miShopPay       = FindMethod(cShop, "Pay", 0);
+            }
+            void* cBarrel = FindClass("Assembly-CSharp", "", "PayableWorkshopBarrel");
+            if (cBarrel) {
+                s_typeWorkshopBarrel = il2cpp_type_get_object(il2cpp_class_get_type(cBarrel));
+                s_miBarrelCanPay     = FindMethod(cBarrel, "CanPay", 1);
+                s_miBarrelPay        = FindMethod(cBarrel, "Pay", 0);
+            }
+            void* cTag = FindClass("Assembly-CSharp", "", "ShopTag");
+            if (cTag) {
+                s_typeShopTag = il2cpp_type_get_object(il2cpp_class_get_type(cTag));
+                s_offShopTagType = FieldOffset(cTag, "type");
+            }
+            void* cPayable = FindClass("Assembly-CSharp", "", "Payable");
+            if (cPayable) {
+                s_miGetPrice = FindMethod(cPayable, "GetPlayerPrice", 1);
+                s_offInteractingPlayer = FieldOffset(cPayable, "_interactingPlayer");
+                if (!s_miShopCanPay)   s_miShopCanPay   = FindMethod(cPayable, "CanPay", 1);
+                if (!s_miBarrelCanPay) s_miBarrelCanPay = FindMethod(cPayable, "CanPay", 1);
+            }
+            s_rsInited = true;
+        }
+        void* miCanPay = (shopKind == 4) ? s_miBarrelCanPay : s_miShopCanPay;
+        void* miPay    = (shopKind == 4) ? s_miBarrelPay    : s_miShopPay;
+        if (!miCanPay || !s_miGetPrice || !miPay) {
+            LogAction("RemoteShop", LogType::Error, "Remote Shop API unavailable");
+            return;
+        }
+
+        float playerX = 0.0f;
+        if (fn_get_transform && fn_get_position) {
+            void* pTr = fn_get_transform(player, mi_get_transform);
+            if (IsUnityObjectAlive(pTr)) playerX = fn_get_position(pTr, mi_get_position).x;
+        }
+
+        auto checkCanPay = [&](void* payable) -> bool {
+            void* args[1] = { player };
+            void* exc = nullptr;
+            void* res = il2cpp_runtime_invoke(miCanPay, payable, args, &exc);
+            if (exc || !res) return false;
+            return (*(bool*)((char*)res + 0x10));
+        };
+
+        auto getPayableX = [&](void* payable) -> float {
+            if (!fn_get_transform || !fn_get_position) return 0.0f;
+            void* tr = fn_get_transform(payable, mi_get_transform);
+            if (!IsUnityObjectAlive(tr)) return 0.0f;
+            return fn_get_position(tr, mi_get_position).x;
+        };
+
+        void* bestShop = nullptr;
+        float bestDist = 1e9f;
+        bool anyMatchingBuilt = false;
+
+        if (shopKind == 4) {
+            // Explosive Barrel (PayableWorkshopBarrel)
+            if (s_typeWorkshopBarrel) {
+                void* arr = fn_FindAll(s_typeWorkshopBarrel, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* b = items[i];
+                        if (!b || !IsUnityObjectAlive(b)) continue;
+                        void* go = fn_get_gameObject ? fn_get_gameObject(b, mi_get_gameObject) : nullptr;
+                        if (!go || !IsUnityObjectAlive(go) || (fn_ActiveInHier && !fn_ActiveInHier(go, mi_ActiveInHier))) continue;
+                        anyMatchingBuilt = true;
+                        if (!checkCanPay(b)) continue;
+                        float d = std::abs(getPayableX(b) - playerX);
+                        if (d < bestDist) { bestDist = d; bestShop = b; }
+                    }
+                }
+            }
+        } else if (s_typePayableShop && s_typeShopTag && s_offShopTagType && fn_get_gameObject && fn_GetComponent) {
+            void* arr = fn_FindAll(s_typePayableShop, mi_FindAll);
+            if (arr) {
+                unsigned n = il2cpp_array_length(arr);
+                void** items = (void**)((char*)arr + 0x20);
+                for (unsigned i = 0; i < n; ++i) {
+                    void* sh = items[i];
+                    if (!sh || !IsUnityObjectAlive(sh)) continue;
+                    void* go = fn_get_gameObject(sh, mi_get_gameObject);
+                    if (!go || !IsUnityObjectAlive(go) || (fn_ActiveInHier && !fn_ActiveInHier(go, mi_ActiveInHier))) continue;
+                    void* tag = fn_GetComponent(go, s_typeShopTag, mi_GetComponent);
+                    if (!tag || !IsUnityObjectAlive(tag)) continue;
+                    int st = *(int*)((char*)tag + s_offShopTagType);
+                    bool match = false;
+                    if (shopKind == 0) match = (st == 0); // Bow
+                    else if (shopKind == 1) match = (st == 1); // Hammer
+                    else if (shopKind == 2) match = (st == 2); // Scythe
+                    else if (shopKind == 3) match = (st == 9 || st == 10 || st == 7 || st == 8 || st == 16); // PikeLeft/Right, NinjaLeft/Right, JavelinShop
+                    if (!match) continue;
+                    anyMatchingBuilt = true;
+                    if (!checkCanPay(sh)) continue;
+                    float d = std::abs(getPayableX(sh) - playerX);
+                    if (d < bestDist) { bestDist = d; bestShop = sh; }
+                }
+            }
+        }
+
+        if (!anyMatchingBuilt) {
+            LogAction("RemoteShop", LogType::Error, "No %s shop built on this island", unitLabel);
+            return;
+        }
+        if (!bestShop) {
+            LogAction("RemoteShop", LogType::Info, "%s shop is full or unavailable", unitLabel);
+            return;
+        }
+
+        // Compute actual price (respects One Coin Everything automatically via GetPlayerPrice hook)
+        int price = 0;
+        {
+            void* args[1] = { player };
+            void* exc = nullptr;
+            void* res = il2cpp_runtime_invoke(s_miGetPrice, bestShop, args, &exc);
+            if (!exc && res) price = *(int*)((char*)res + 0x10);
+        }
+        if (price < 0) price = 0;
+
+        void* wallet = GetPlayerWallet();
+        int curCoins = wallet ? ReadWalletCoins(wallet) : 0;
+        if (price > 0 && curCoins < price) {
+            LogAction("RemoteShop", LogType::Error, "Not enough coins for %s (need %d, have %d)", unitLabel, price, curCoins);
+            return;
+        }
+
+        if (price > 0 && wallet) {
+            RemoveWalletCoins(wallet, price);
+        }
+
+        // Set _interactingPlayer temporarily so PayableShop.Pay() (e.g. ShopScythe/ShopForge stats) never sees null
+        void* prevInteracting = nullptr;
+        if (s_offInteractingPlayer) {
+            prevInteracting = *(void**)((char*)bestShop + s_offInteractingPlayer);
+            *(void**)((char*)bestShop + s_offInteractingPlayer) = player;
+        }
+
+        void* excPay = nullptr;
+        il2cpp_runtime_invoke(miPay, bestShop, nullptr, &excPay);
+
+        if (s_offInteractingPlayer) {
+            *(void**)((char*)bestShop + s_offInteractingPlayer) = prevInteracting;
+        }
+
+        if (excPay) {
+            // Refund if Pay() threw
+            if (price > 0 && wallet) DoAddCoinsDirect(price);
+            LogAction("RemoteShop", LogType::Error, "Failed to purchase %s", unitLabel);
+            return;
+        }
+
+        LogAction("RemoteShop", LogType::Success, "Bought %s (-%d coins)", unitLabel, price);
     });
 }
 

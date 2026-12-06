@@ -1,14 +1,14 @@
 #include <winresrc.h>
 
-#define VER_FILEVERSION             0,7,3,0
-#define VER_FILEVERSION_STR         "0.7.3.0\0"
-#define VER_PRODUCTVERSION          0,7,3,0
+#define VER_FILEVERSION             0,7,4,0
+#define VER_FILEVERSION_STR         "0.7.4.0\0"
+#define VER_PRODUCTVERSION          0,7,4,0
 
 #if defined(KE_BUILD_DEV) && KE_BUILD_DEV
 #define VER_PRODUCTVERSION_STR      "Dev\0"
 #define VER_FILEDESCRIPTION_STR     "Kingdom Two Crowns Enhanced Mod (Dev)\0"
 #else
-#define VER_PRODUCTVERSION_STR      "0.7.3-alpha\0"
+#define VER_PRODUCTVERSION_STR      "0.7.4-alpha\0"
 #define VER_FILEDESCRIPTION_STR     "Kingdom Two Crowns Enhanced Mod\0"
 #endif
 

@@ -4,7 +4,7 @@
 #define MOD_VERSION_MAJOR 0
 #define MOD_VERSION_MINOR 7
 #define MOD_VERSION_PATCH 3
-#define MOD_VERSION_STR   "0.7.3-alpha"
+#define MOD_VERSION_STR   "0.7.4-alpha"
 #define MOD_RELEASES_URL  "https://github.com/Zaykus/KingdomEnhanced/releases"
 #include "build_config.h"
 

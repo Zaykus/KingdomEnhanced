@@ -2,7 +2,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.7.3--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
+[![Release](https://img.shields.io/badge/Release-v0.7.4--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DirectX%2011%20%2F%2012)-blue.svg)](#)
 [![Unity Engine](https://img.shields.io/badge/Unity-IL2CPP%2064--bit-lightgrey.svg)](#)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Educational-green.svg)](#legal-disclaimer--eula-compliance)
@@ -25,7 +25,7 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 </div>
 
-Everything added across the `0.7.0`–`0.7.3` series (for players upgrading from `0.6.x`):
+Everything added across the `0.7.0`–`0.7.4` series (for players upgrading from `0.6.x`):
 
 - **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**:
   - **4 Pharaoh Divine Weapons**: Equip **Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, and **Scepter of Khonsu** directly into the monarch's hands in Pharaoh Lands.
@@ -44,9 +44,15 @@ Everything added across the `0.7.0`–`0.7.3` series (for players upgrading from
   - Added **Drop Scythe (Farmer)** across all campaigns, **Drop Javelin** & **Drop Papyrus Scroll** (Workers & Farmers) in Pharaoh Lands, and enabled **Drop Pike** across Medieval, Dead Lands, Call of Olympus, and Pharaoh Lands.
 - **Instant Top Island Map & Accurate POIs**:
   - Newly built walls, farmhouses, citizen houses, and repaired boats/wharves appear immediately on the panoramic Top Island Map, and the Merchant's cabin is properly labeled as **Merchant House** (never misidentified as a Campfire/Camp).
+- **Quick Teleport, Remote Shop Hotkeys, Always-Visible Cursor & Staff of Ra Buffs**:
+  - **Quick Teleport (`Cheats`)**: One-click teleport buttons for **Town Center / Campfire**, **Leftmost Wall**, **Rightmost Wall**, and **Farmland (Cycle)** across all farm plots.
+  - **Remote Shop Instant Buy Hotkeys (`Settings -> Hotkeys`)**: Customizable hotkeys (`1` Archer, `2` Worker, `3` Farmer, `4` Pike/Ninja/Javelin, `5` Fire Barrel) to buy directly from built shops with on-screen toast confirmations.
+  - **Always Show Mouse Cursor (`Settings -> Modules`)**: Keep the medieval cursor visible in-game so you can hover, click, and right-click directly on the Top Island Map without opening the menu.
+  - **Staff of Ra Tuning (`Cheats -> Divine Weapons`)**: Adjustable **Solar Beams Fired**, **Range**, **Damage**, and **Cooldown** sliders matching Artemis's Bow and Thor's Hammer.
 - **DirectX 11 Hardening, Safe Update Checker, Detailed Logs & Stability**:
   - Hardened DX11 overlay rendering (`Present1` hook, typeless/sRGB/MSAA RTV fallbacks, font atlas GPU size guard, predication state preservation, and device-switch recovery).
-  - Added a safe read-only **GitHub Releases Update Notifier** + open-source GitHub Actions CI (`.github/workflows/build.yml`) free of AV dropper triggers, plus optional **Detailed Runtime Logs (Menu Only)** with filter pills (`All`, `Action`, `Success`, `Error`, `Detail`).
+  - Fixed startup crash on already-loaded saves (`UpdateStaminaData` game-thread `ImGui::GetIO` race + batched `MH_QueueEnableHook`/`MH_ApplyQueued` startup), cross-DLC mount persistence across reconnect/save switches (`SteedX.GetPrefabPath`), early boat launch skipping Castle Knight shields, Staff of Ra `F` crash, Player Scale revert, Buoyant Currency / Larger Beggar Camps / Ballista worker guard, and extended-session cache pruning.
+  - Added a safe read-only **GitHub Releases Update Notifier** + automated GitHub Actions CI (`.github/workflows/main.yml`) free of AV dropper triggers, plus optional **Detailed Runtime Logs (Menu Only)** with filter pills (`All`, `Action`, `Success`, `Error`, `Detail`).
   - Fixed new-island spawner availability, pause-menu `"Biome X session loaded"` toast spam & input issues, and expanded complete **7-language localization** (EN, ZH, KO, ES, DE, FR, AR RTL) across all new features.
 
 ---
@@ -136,7 +142,7 @@ Everything added across the `0.7.0`–`0.7.3` series (for players upgrading from
 
 </div>
 
-1. Download the latest release archive (`KingdomEnhanced-v0.7.3-alpha.zip`).
+1. Download the latest release archive (`KingdomEnhanced-v0.7.4-alpha.zip`).
 2. Extract the archive contents (`version.dll` and `README.txt`).
 3. Move `version.dll` directly into your Kingdom Two Crowns game folder (the directory containing `KingdomTwoCrowns.exe`):
    - *Example Steam path*: `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`

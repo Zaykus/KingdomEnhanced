@@ -103,6 +103,9 @@ struct ConfigSettings {
     bool berserkerRage = false;
     bool ninjaSpeedBoost = false;
     bool eliteKnights = false;
+    int knightMaxArchers = 10;     // Better Knight: Archer squad limit per knight (4-20, vanilla 4)
+    int knightCoinCapacity = 24;   // Better Knight: Coin capacity per knight (5-50, vanilla 5-8)
+    int knightShieldHp = 24;       // Better Knight: Shield / HitPoints per knight (5-50)
     bool rapidCitizenHousing = false;
 
     // Lab - World Boosts

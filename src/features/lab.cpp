@@ -1898,7 +1898,23 @@ static float s_lastCampAppliedRate = -1.0f;
 static DWORD s_lastCampTick = 0;
 static float s_baseCampSpawnInterval = 0.0f;
 
+struct KnightBaseline {
+    int maxArchers = 4;
+    int coinCapacity = 5;
+    int initialHp = 5;
+};
+static std::unordered_map<void*, KnightBaseline> s_knightBaselines;
+static bool  s_knightsBuffed = false;
+static int   s_lastKnightArchers = -1;
+static int   s_lastKnightCoins = -1;
+static int   s_lastKnightHp = -1;
+static DWORD s_lastKnightTick = 0;
+
 void ResetLabTransitionCaches() {
+    s_knightBaselines.clear();
+    s_knightsBuffed = false;
+    s_lastKnightTick = 0;
+
     s_ballistaBuffed = false;
     s_lastBallistaTick = 0;
     s_lastBallistaReload = -1.0f;
@@ -2206,6 +2222,138 @@ void StockCatapultBarrels(int count) {
         }
         LogAction("Catapult", LogType::Success, "Loaded +%d fire barrels onto %d catapult(s)", count, stocked);
     });
+}
+
+void UpdateEliteKnights() {
+    if (g_isExiting || !g_isGamePlaying) return;
+    if (!g_config.eliteKnights && !s_knightsBuffed) return;
+
+    DWORD now = GetTickCount();
+    int targetArchers = std::max(4, std::min(20, g_config.knightMaxArchers));
+    int targetCoins   = std::max(5, std::min(50, g_config.knightCoinCapacity));
+    int targetHp      = std::max(5, std::min(50, g_config.knightShieldHp));
+
+    bool settingsChanged = (s_knightsBuffed != g_config.eliteKnights) ||
+                           (targetArchers != s_lastKnightArchers) ||
+                           (targetCoins   != s_lastKnightCoins) ||
+                           (targetHp      != s_lastKnightHp);
+    if (!settingsChanged && (now - s_lastKnightTick < 3000)) return;
+    s_lastKnightTick = now;
+
+    EnsureAttached();
+    static void*  s_typeKnight = nullptr;
+    static size_t off_kMaxArchers = 0;
+    static size_t off_kWallet = 0;
+    static size_t off_kDamageable = 0;
+    static size_t off_wTotalCap = 0;
+    static size_t off_wCanGrab = 0;
+    static void*  mi_wSetCanGrab = nullptr;
+    static size_t off_dInitHp = 0;
+    static size_t off_dHitPoints = 0;
+    static bool   s_kInited = false;
+    if (!s_kInited) {
+        void* cKnight = FindClass("Assembly-CSharp", "", "Knight");
+        if (cKnight) {
+            s_typeKnight    = il2cpp_type_get_object(il2cpp_class_get_type(cKnight));
+            off_kMaxArchers = FieldOffset(cKnight, "_maxArchers");
+            off_kWallet     = FieldOffset(cKnight, "_wallet");
+            off_kDamageable = FieldOffset(cKnight, "_damageable");
+        }
+        void* cWallet = FindClass("Assembly-CSharp", "", "Wallet");
+        if (cWallet) {
+            off_wTotalCap = FieldOffset(cWallet, "TotalCapacity");
+            if (!off_wTotalCap) off_wTotalCap = FieldOffset(cWallet, "_totalCapacity");
+            off_wCanGrab  = FieldOffset(cWallet, "<CanGrabCoins>k__BackingField");
+            mi_wSetCanGrab = FindMethod(cWallet, "set_CanGrabCoins", 1);
+        }
+        void* cDmg = FindClass("Assembly-CSharp", "", "Damageable");
+        if (cDmg) {
+            off_dInitHp    = FieldOffset(cDmg, "initialHitPoints");
+            off_dHitPoints = FieldOffset(cDmg, "_hitPoints");
+            if (!off_dHitPoints) off_dHitPoints = FieldOffset(cDmg, "hitPoints");
+        }
+        s_kInited = true;
+    }
+    if (!s_typeKnight || !fn_FindAll || !mi_FindAll) return;
+
+    // Prune dead baselines
+    if (s_knightBaselines.size() > 64) {
+        for (auto it = s_knightBaselines.begin(); it != s_knightBaselines.end(); ) {
+            if (!it->first || !IsUnityObjectAlive(it->first)) it = s_knightBaselines.erase(it);
+            else ++it;
+        }
+    }
+
+    void* arr = fn_FindAll(s_typeKnight, mi_FindAll);
+    if (!arr) return;
+    unsigned n = il2cpp_array_length(arr);
+    void** items = (void**)((char*)arr + 0x20);
+
+    bool hpIncreased = (g_config.eliteKnights && (targetHp > s_lastKnightHp || !s_knightsBuffed));
+
+    for (unsigned i = 0; i < n; ++i) {
+        void* kn = items[i];
+        if (!kn || !IsUnityObjectAlive(kn)) continue;
+
+        void* wallet = off_kWallet ? *(void**)((char*)kn + off_kWallet) : nullptr;
+        void* dmg    = off_kDamageable ? *(void**)((char*)kn + off_kDamageable) : nullptr;
+        if (wallet && !IsUnityObjectAlive(wallet)) wallet = nullptr;
+        if (dmg && !IsUnityObjectAlive(dmg)) dmg = nullptr;
+
+        bool isNewKnight = (s_knightBaselines.find(kn) == s_knightBaselines.end());
+        if (isNewKnight) {
+            KnightBaseline base;
+            if (off_kMaxArchers) base.maxArchers = *(int*)((char*)kn + off_kMaxArchers);
+            if (wallet && off_wTotalCap) base.coinCapacity = *(int*)((char*)wallet + off_wTotalCap);
+            if (dmg && off_dInitHp) base.initialHp = *(int*)((char*)dmg + off_dInitHp);
+            s_knightBaselines[kn] = base;
+        }
+        const KnightBaseline& base = s_knightBaselines[kn];
+
+        if (g_config.eliteKnights) {
+            if (off_kMaxArchers) {
+                *(int*)((char*)kn + off_kMaxArchers) = targetArchers;
+            }
+            if (wallet && off_wTotalCap) {
+                *(int*)((char*)wallet + off_wTotalCap) = targetCoins;
+                if (mi_wSetCanGrab) {
+                    bool bTrue = true;
+                    void* args[1] = { &bTrue };
+                    void* exc = nullptr;
+                    il2cpp_runtime_invoke(mi_wSetCanGrab, wallet, args, &exc);
+                } else if (off_wCanGrab) {
+                    *(bool*)((char*)wallet + off_wCanGrab) = true;
+                }
+            }
+            if (dmg) {
+                if (off_dInitHp) *(int*)((char*)dmg + off_dInitHp) = targetHp;
+                if (off_dHitPoints && (isNewKnight || hpIncreased)) {
+                    int curHp = *(int*)((char*)dmg + off_dHitPoints);
+                    if (curHp < targetHp) *(int*)((char*)dmg + off_dHitPoints) = targetHp;
+                }
+            }
+        } else {
+            // Restore vanilla baseline
+            if (off_kMaxArchers && base.maxArchers > 0) {
+                *(int*)((char*)kn + off_kMaxArchers) = base.maxArchers;
+            }
+            if (wallet && off_wTotalCap && base.coinCapacity > 0) {
+                *(int*)((char*)wallet + off_wTotalCap) = base.coinCapacity;
+            }
+            if (dmg) {
+                if (off_dInitHp && base.initialHp > 0) *(int*)((char*)dmg + off_dInitHp) = base.initialHp;
+                if (off_dHitPoints && base.initialHp > 0) {
+                    int curHp = *(int*)((char*)dmg + off_dHitPoints);
+                    if (curHp > base.initialHp) *(int*)((char*)dmg + off_dHitPoints) = base.initialHp;
+                }
+            }
+        }
+    }
+
+    s_knightsBuffed     = g_config.eliteKnights;
+    s_lastKnightArchers = targetArchers;
+    s_lastKnightCoins   = targetCoins;
+    s_lastKnightHp      = targetHp;
 }
 
 void UpdateCampSpawnRate() {

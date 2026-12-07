@@ -244,6 +244,12 @@ void LoadConfig() {
     g_config.berserkerRage        = GetPrivateProfileIntA("Lab", "BerserkerRage", 0, g_iniPath) != 0;
     g_config.ninjaSpeedBoost      = GetPrivateProfileIntA("Lab", "NinjaSpeedBoost", 0, g_iniPath) != 0;
     g_config.eliteKnights         = GetPrivateProfileIntA("Lab", "EliteKnights", 0, g_iniPath) != 0;
+    g_config.knightMaxArchers     = GetPrivateProfileIntA("Lab", "KnightMaxArchers", 10, g_iniPath);
+    if (g_config.knightMaxArchers < 4 || g_config.knightMaxArchers > 20) g_config.knightMaxArchers = 10;
+    g_config.knightCoinCapacity   = GetPrivateProfileIntA("Lab", "KnightCoinCapacity", 24, g_iniPath);
+    if (g_config.knightCoinCapacity < 5 || g_config.knightCoinCapacity > 50) g_config.knightCoinCapacity = 24;
+    g_config.knightShieldHp       = GetPrivateProfileIntA("Lab", "KnightShieldHp", 24, g_iniPath);
+    if (g_config.knightShieldHp < 5 || g_config.knightShieldHp > 50) g_config.knightShieldHp = 24;
     g_config.rapidCitizenHousing  = GetPrivateProfileIntA("Lab", "RapidCitizenHousing", 0, g_iniPath) != 0;
     g_config.farmOutputBoost      = GetPrivateProfileIntA("Lab", "FarmOutputBoost", 0, g_iniPath) != 0;
     g_config.towerFireBoost       = GetPrivateProfileIntA("Lab", "TowerFireBoost", 0, g_iniPath) != 0;
@@ -477,7 +483,7 @@ void SaveConfig(bool explicitSave) {
         g_config.builderEfficiency,
         g_config.largerCamps ? 1 : 0);
 
-    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
+    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
         g_config.bloodMoonDisabled ? 1 : 0,
         g_config.indestructibleWalls ? 1 : 0,
         g_config.lockSummer ? 1 : 0,
@@ -489,6 +495,9 @@ void SaveConfig(bool explicitSave) {
         g_config.berserkerRage ? 1 : 0,
         g_config.ninjaSpeedBoost ? 1 : 0,
         g_config.eliteKnights ? 1 : 0,
+        g_config.knightMaxArchers,
+        g_config.knightCoinCapacity,
+        g_config.knightShieldHp,
         g_config.rapidCitizenHousing ? 1 : 0,
         g_config.farmOutputBoost ? 1 : 0,
         g_config.towerFireBoost ? 1 : 0,

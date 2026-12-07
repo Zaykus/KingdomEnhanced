@@ -1539,6 +1539,11 @@ void RenderModMenu() {
                 }
                 ImGui::EndTable();
             }
+            if (g_config.eliteKnights) {
+                SliderIntSaved(TR("SLD_KNIGHT_ARCHERS"), &g_config.knightMaxArchers, 4, 20, 10);
+                SliderIntSaved(TR("SLD_KNIGHT_COINS"),   &g_config.knightCoinCapacity, 5, 50, 24);
+                SliderIntSaved(TR("SLD_KNIGHT_HP"),      &g_config.knightShieldHp, 5, 50, 24);
+            }
 
             // SECTION 4: SIEGE WEAPONRY
             DrawSectionHeader(TR("SEC_SIEGE_WEAPONS"));

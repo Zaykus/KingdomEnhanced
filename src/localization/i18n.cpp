@@ -417,6 +417,9 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "SLD_CAMP_MAX_VAGRANTS", { "Vagrant Camp Max Capacity", "游民营地最大人数", "난민 캠프 최대 수용 인원", "Capacidad Máx. de Campamento", "Max. Vagabunden pro Lager", "Capacité Max. des Camps", "الحد الأقصى لمخيم المتشردين" } },
     { "CHK_CATAPULT_FIRE_BARRELS", { "Catapult Fire Barrels Mode", "投石车火焰桶弹药模式", "투석기 화염통 탄약 모드", "Catapulta: Modo Barriles de Fuego", "Katapult: Feuerfass-Modus", "Catapulte: Mode Barils de Feu", "وضع براميل النار للمنجنيق" } },
     { "BTN_STOCK_FIRE_BARRELS", { "Load +5 Fire Barrels (All Catapults)", "为所有投石车装填 +5 火焰桶", "모든 투석기에 화염통 +5 적재", "Cargar +5 Barriles de Fuego", "+5 Feuerfässer laden (Alle Katapulte)", "Charger +5 Barils de Feu", "شحن +5 براميل نار (كل المنجنيقات)" } },
+    { "SLD_KNIGHT_ARCHERS", { "Knight Archer Squad Limit", "骑士弓箭手小队上限", "기사 궁수 부대 한도", "Límite de Arqueros del Caballero", "Ritter-Bogenschützen-Limit", "Limite d'Archers du Chevalier", "حد رماة السهام للفارس" } },
+    { "SLD_KNIGHT_COINS", { "Knight Coin Capacity", "骑士金币容量", "기사 동전 소지 한도", "Capacidad de Monedas del Caballero", "Ritter-Münzkapazität", "Capacité de Pièces du Chevalier", "سعة عملات الفارس" } },
+    { "SLD_KNIGHT_HP", { "Knight Shield HP", "骑士护盾生命值", "기사 방패 체력", "Vida del Escudo del Caballero", "Ritter-Schild-LP", "PV du Bouclier du Chevalier", "نقاط درع الفارس" } },
     { "SLD_DROP_COIN_AMT", { "Drop Coins Burst Amount", "单次丢币数量", "동전 드롭 개수", "Cantidad Monedas", "Münzenanzahl", "Quantité Pièces", "كمية إسقاط العملات بالدفعة" } },
     { "SLD_DROP_GEM_AMT", { "Drop Gems Burst Amount", "单次丢宝石数量", "보석 드롭 개수", "Cantidad Gemas", "Edelsteinanzahl", "Quantité Gemmes", "كمية إسقاط الجواهر بالدفعة" } },
 

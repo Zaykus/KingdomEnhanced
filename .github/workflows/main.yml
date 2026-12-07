@@ -87,14 +87,87 @@ jobs:
 
           if ($lastStableTag) {
             $headerRange = "Changes since ``$lastStableTag``"
-            $commits = git log "$lastStableTag..HEAD" --no-merges --pretty=format:"- %s (``%h``)"
+            $rawLog = git log "$lastStableTag..HEAD" --no-merges --pretty=format:"%h%x1f%s%x1f%b%x1e"
           } else {
             $headerRange = "Recent Changes"
-            $commits = git log -n 20 --no-merges --pretty=format:"- %s (``%h``)"
+            $rawLog = git log -n 20 --no-merges --pretty=format:"%h%x1f%s%x1f%b%x1e"
           }
 
-          if (-not $commits) {
-            $commits = "- No new commits since ``$lastStableTag``."
+          $featItems = New-Object System.Collections.Generic.List[string]
+          $fixItems  = New-Object System.Collections.Generic.List[string]
+          $otherItems = New-Object System.Collections.Generic.List[string]
+
+          $cleanIssues = {
+            param([string]$text)
+            $t = $text.Trim()
+            # Convert "(closes #35, closes #36)" or "(fixes #37)" into "(#35, #36)" / "(#37)"
+            $t = [regex]::Replace($t, '\b(closes|fixes|resolves)\s+(#\d+)', '$2', 'IgnoreCase')
+            return $t
+          }
+
+          $records = ($rawLog -join "`n") -split "`x1e"
+          foreach ($rec in $records) {
+            $rec = $rec.Trim()
+            if (-not $rec) { continue }
+            $parts = $rec -split "`x1f", 3
+            if ($parts.Length -lt 2) { continue }
+            $sha = $parts[0].Trim()
+            $subj = $parts[1].Trim()
+            $body = if ($parts.Length -ge 3) { $parts[2].Trim() } else { "" }
+
+            $targetList = $otherItems
+            if ($subj -match '^(?i)feat(\([^)]*\))?:\s*(.+)$') {
+              $targetList = $featItems
+              $subj = $Matches[2].Trim()
+            } elseif ($subj -match '^(?i)(fix|perf)(\([^)]*\))?:\s*(.+)$') {
+              $targetList = $fixItems
+              $subj = $Matches[3].Trim()
+            } elseif ($subj -match '^(?i)(ci|chore|docs|release)(\([^)]*\))?:\s*(.+)$') {
+              $targetList = $otherItems
+              $subj = $Matches[3].Trim()
+            }
+
+            $bodyBullets = @()
+            if ($body) {
+              $bodyBullets = $body -split "`r?`n" | Where-Object { $_ -match '^\s*[-*]\s+' }
+            }
+
+            if ($bodyBullets.Count -gt 0) {
+              foreach ($b in $bodyBullets) {
+                $item = (& $cleanIssues ($b -replace '^\s*[-*]\s+', ''))
+                if ($item) {
+                  $item = $item.Substring(0,1).ToUpper() + $item.Substring(1)
+                  $targetList.Add("- $item (``$sha``)")
+                }
+              }
+            } else {
+              $item = (& $cleanIssues $subj)
+              if ($item) {
+                $item = $item.Substring(0,1).ToUpper() + $item.Substring(1)
+                $targetList.Add("- $item (``$sha``)")
+              }
+            }
+          }
+
+          $sections = New-Object System.Collections.Generic.List[string]
+          if ($featItems.Count -gt 0) {
+            $sections.Add("#### New Features")
+            $sections.Add(($featItems -join "`n"))
+            $sections.Add("")
+          }
+          if ($fixItems.Count -gt 0) {
+            $sections.Add("#### Bug Fixes & Performance")
+            $sections.Add(($fixItems -join "`n"))
+            $sections.Add("")
+          }
+          if ($otherItems.Count -gt 0) {
+            $sections.Add("#### Other Changes")
+            $sections.Add(($otherItems -join "`n"))
+            $sections.Add("")
+          }
+          if ($sections.Count -eq 0) {
+            $sections.Add("- No new commits since ``$lastStableTag``.")
+            $sections.Add("")
           }
 
           $notes = @(
@@ -107,12 +180,12 @@ jobs:
             ""
             "### $headerRange"
             ""
-            ($commits -join "`n")
+            ($sections -join "`n").TrimEnd()
             ""
             "### Installation"
             "1. Download ``KingdomEnhanced-dev-latest.zip`` below."
             "2. Extract ``version.dll`` into your Kingdom Two Crowns game folder (next to ``KingdomTwoCrowns.exe``)."
-            "3. Launch the game and press **F2** to open the menu."
+            "3. Launch the game and press **F1** (configurable in Settings) to open the menu."
           ) -join "`n"
 
           Set-Content -Path "release_notes.md" -Value $notes -Encoding UTF8

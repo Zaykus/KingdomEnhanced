@@ -56,8 +56,16 @@ static void hk_NinjaOnEnable(void* self, const void* mi) {
 
 static volatile LONG s_forcePoiRescan = 0;
 
+static volatile LONG s_softPoiRefresh = 0;
+static SRWLOCK s_pendingFarmlandLock = SRWLOCK_INIT;
+static std::vector<void*> s_pendingFarmlands;
+
 void InvalidateMapPois() {
     InterlockedExchange(&s_forcePoiRescan, 1);
+}
+
+static void RequestSoftPoiRefresh() {
+    InterlockedExchange(&s_softPoiRefresh, 1);
 }
 
 typedef void (*t_CBCComplete)(void* self, bool incrementStats, const void* mi);
@@ -65,8 +73,8 @@ static t_CBCComplete o_CBCComplete = nullptr;
 static void hk_CBCComplete(void* self, bool incrementStats, const void* mi) {
     if (o_CBCComplete) o_CBCComplete(self, incrementStats, mi);
     if (!g_isExiting) {
-        InvalidateMapPois();
-        LogVerbose("BUILD", "Construction completed -> refreshing map POIs");
+        RequestSoftPoiRefresh();
+        LogVerbose("BUILD", "Construction completed -> soft POI refresh");
     }
 }
 
@@ -77,20 +85,27 @@ static t_KingdomAddObj o_KAddFarmland = nullptr;
 static void hk_KAddWall(void* self, void* wall, const void* mi) {
     if (o_KAddWall) o_KAddWall(self, wall, mi);
     if (!g_isExiting) {
-        InvalidateMapPois();
-        LogVerbose("BUILD", "Wall registered -> refreshing map POIs");
+        RequestSoftPoiRefresh();
+        LogVerbose("BUILD", "Wall registered -> soft POI refresh");
     }
 }
 static void hk_KAddFarmhouse(void* self, void* house, const void* mi) {
     if (o_KAddFarmhouse) o_KAddFarmhouse(self, house, mi);
     if (!g_isExiting) {
-        InvalidateMapPois();
-        LogVerbose("BUILD", "Farmhouse registered -> refreshing map POIs");
+        RequestSoftPoiRefresh();
+        LogVerbose("BUILD", "Farmhouse registered -> soft POI refresh");
     }
 }
 static void hk_KAddFarmland(void* self, void* land, const void* mi) {
     if (o_KAddFarmland) o_KAddFarmland(self, land, mi);
-    if (!g_isExiting) InvalidateMapPois();
+    if (!g_isExiting) {
+        if (land) {
+            AcquireSRWLockExclusive(&s_pendingFarmlandLock);
+            if (s_pendingFarmlands.size() < 64) s_pendingFarmlands.push_back(land);
+            ReleaseSRWLockExclusive(&s_pendingFarmlandLock);
+        }
+        RequestSoftPoiRefresh();
+    }
 }
 
 typedef void (*t_BCSpawnHouse)(void* self, const void* mi);
@@ -1233,6 +1248,14 @@ void UpdateMonitorData() {
                 // Keep dirty flag armed until cooldown expires
                 InterlockedExchange(&s_forcePoiRescan, 1);
             }
+        } else if (InterlockedCompareExchange(&s_softPoiRefresh, 0, 1) == 1) {
+            if (now - s_lastForcedPoiTick >= 350) {
+                s_lastForcedPoiTick = now;
+                shouldScanPois = true;
+                // O(1) refresh from Kingdom._walls/_farmHouses/_spawnedSteeds/s_pendingFarmlands (zero FindObjectsOfType!)
+            } else {
+                InterlockedExchange(&s_softPoiRefresh, 1);
+            }
         } else if (pointsEmpty && (now - s_lastPoiTick >= 8000)) {
             shouldScanPois = true;
             forceDynamicRescan = true;
@@ -1323,8 +1346,12 @@ void UpdateMonitorData() {
                     return !o || !IsUnityObjectAlive(o);
                 }), cachedVec.end());
             }
-            bool needFindAll = (cachedVec.empty() && (!s_staticPoisCachedForIsland || firstTimeType)) ||
-                               (forceDynamicRescan && isDynamicType);
+            bool hasKingdomFastPath = (kingdom != nullptr) &&
+                ((typeObj == g_typeCastle && s_off_kCastle) ||
+                 (typeObj == g_typeFarmhouse && s_off_kFarmHouses) ||
+                 (typeObj == g_typeSteed && s_off_kSpawnedSteeds));
+            bool needFindAll = (cachedVec.empty() && (!s_staticPoisCachedForIsland || firstTimeType) && !hasKingdomFastPath) ||
+                               (forceDynamicRescan && isDynamicType && !hasKingdomFastPath);
             if (needFindAll) {
                 if (fn_FindAll) {
                     void* arr = fn_FindAll(typeObj, mi_FindAll);
@@ -1354,6 +1381,16 @@ void UpdateMonitorData() {
                 } else if (typeObj == g_typeSteed && s_off_kSpawnedSteeds) {
                     AppendManagedListToVec(GetField<void*>(kingdom, s_off_kSpawnedSteeds), cachedVec);
                 }
+            }
+            if (typeObj == g_typeFarmland) {
+                AcquireSRWLockExclusive(&s_pendingFarmlandLock);
+                for (void* fl : s_pendingFarmlands) {
+                    if (fl && IsUnityObjectAlive(fl) && std::find(cachedVec.begin(), cachedVec.end(), fl) == cachedVec.end()) {
+                        cachedVec.push_back(fl);
+                    }
+                }
+                s_pendingFarmlands.clear();
+                ReleaseSRWLockExclusive(&s_pendingFarmlandLock);
             }
             if (typeObj == g_typeSteed && steed && IsUnityObjectAlive(steed)) {
                 if (std::find(cachedVec.begin(), cachedVec.end(), steed) == cachedVec.end()) {

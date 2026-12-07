@@ -1910,10 +1910,81 @@ static int   s_lastKnightCoins = -1;
 static int   s_lastKnightHp = -1;
 static DWORD s_lastKnightTick = 0;
 
+// Baselines for the 6 Lab unit/world buff toggles
+struct FarmBaseline { int farmPoints; int coinYield; };
+static std::unordered_map<void*, FarmBaseline> s_farmBaselines;
+static bool  s_farmBuffed = false;
+static DWORD s_lastFarmTick = 0;
+
+struct AnimalPopBaseline {
+    float density;
+    float winterDefault;
+    float winterSpecial;
+    float updateInterval;
+    float actualUpdateInterval;
+};
+static std::unordered_map<void*, AnimalPopBaseline> s_animalBaselines;
+static bool  s_animalBuffed = false;
+static DWORD s_lastAnimalTick = 0;
+
+struct BerserkerBaseline {
+    float walkSpeed;
+    float runSpeed;
+    int   attackDamage;
+    float attackCooldown;
+    int   leapDamage;
+    float leapCooldown;
+};
+static std::unordered_map<void*, BerserkerBaseline> s_berserkerBaselines;
+static bool  s_berserkerBuffed = false;
+static DWORD s_lastBerserkerTick = 0;
+
+struct NinjaBaseline {
+    float strikeCooldown;
+    float starReloadTime;
+    int   numStars;
+    int   attackDamage;
+};
+static std::unordered_map<void*, NinjaBaseline> s_ninjaBaselines;
+static bool  s_ninjaBuffed = false;
+static DWORD s_lastNinjaTick = 0;
+
+static std::unordered_map<void*, float> s_citizenHouseBaselines;
+static bool  s_citizenHouseBuffed = false;
+static DWORD s_lastCitizenHouseTick = 0;
+
+static std::unordered_map<void*, int> s_chargeDmgBaselines;
+static bool  s_chargeDmgBuffed = false;
+static DWORD s_lastChargeDmgTick = 0;
+
 void ResetLabTransitionCaches() {
     s_knightBaselines.clear();
     s_knightsBuffed = false;
     s_lastKnightTick = 0;
+
+    s_farmBaselines.clear();
+    s_farmBuffed = false;
+    s_lastFarmTick = 0;
+
+    s_animalBaselines.clear();
+    s_animalBuffed = false;
+    s_lastAnimalTick = 0;
+
+    s_berserkerBaselines.clear();
+    s_berserkerBuffed = false;
+    s_lastBerserkerTick = 0;
+
+    s_ninjaBaselines.clear();
+    s_ninjaBuffed = false;
+    s_lastNinjaTick = 0;
+
+    s_citizenHouseBaselines.clear();
+    s_citizenHouseBuffed = false;
+    s_lastCitizenHouseTick = 0;
+
+    s_chargeDmgBaselines.clear();
+    s_chargeDmgBuffed = false;
+    s_lastChargeDmgTick = 0;
 
     s_ballistaBuffed = false;
     s_lastBallistaTick = 0;
@@ -2354,6 +2425,357 @@ void UpdateEliteKnights() {
     s_lastKnightArchers = targetArchers;
     s_lastKnightCoins   = targetCoins;
     s_lastKnightHp      = targetHp;
+}
+
+template <typename MapT>
+static void PruneDeadUnityKeys(MapT& m, size_t maxSize = 64) {
+    if (m.size() <= maxSize) return;
+    for (auto it = m.begin(); it != m.end(); ) {
+        if (!it->first || !IsUnityObjectAlive(it->first)) it = m.erase(it);
+        else ++it;
+    }
+}
+
+void UpdateLabUnitAndWorldBuffs() {
+    if (g_isExiting || !g_isGamePlaying) return;
+    if (!fn_FindAll || !mi_FindAll) return;
+
+    DWORD now = GetTickCount();
+
+    // 1. Farm Output Boost (Farmland: 0.5x growth points, 2x coin yield)
+    if (g_config.farmOutputBoost || s_farmBuffed) {
+        bool changed = (g_config.farmOutputBoost != s_farmBuffed);
+        if (changed || (now - s_lastFarmTick >= 3000)) {
+            s_lastFarmTick = now;
+            EnsureAttached();
+            static void*  s_typeFarmland = nullptr;
+            static size_t off_farmPoints = 0;
+            static size_t off_coinYield = 0;
+            static bool   s_inited = false;
+            if (!s_inited) {
+                void* cFarm = FindClass("Assembly-CSharp", "", "Farmland");
+                if (cFarm) {
+                    s_typeFarmland = il2cpp_type_get_object(il2cpp_class_get_type(cFarm));
+                    off_farmPoints = FieldOffset(cFarm, "farmPoints");
+                    off_coinYield  = FieldOffset(cFarm, "coinYield");
+                }
+                s_inited = true;
+            }
+            if (s_typeFarmland && (off_farmPoints || off_coinYield)) {
+                PruneDeadUnityKeys(s_farmBaselines);
+                void* arr = fn_FindAll(s_typeFarmland, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* f = items[i];
+                        if (!f || !IsUnityObjectAlive(f)) continue;
+                        auto it = s_farmBaselines.find(f);
+                        if (it == s_farmBaselines.end()) {
+                            FarmBaseline b{};
+                            b.farmPoints = off_farmPoints ? *(int*)((char*)f + off_farmPoints) : 10;
+                            b.coinYield  = off_coinYield  ? *(int*)((char*)f + off_coinYield)  : 4;
+                            it = s_farmBaselines.emplace(f, b).first;
+                        }
+                        const FarmBaseline& b = it->second;
+                        if (g_config.farmOutputBoost) {
+                            if (off_farmPoints && b.farmPoints > 0)
+                                *(int*)((char*)f + off_farmPoints) = std::max(1, b.farmPoints / 2);
+                            if (off_coinYield && b.coinYield > 0)
+                                *(int*)((char*)f + off_coinYield) = b.coinYield * 2;
+                        } else {
+                            if (off_farmPoints && b.farmPoints > 0)
+                                *(int*)((char*)f + off_farmPoints) = b.farmPoints;
+                            if (off_coinYield && b.coinYield > 0)
+                                *(int*)((char*)f + off_coinYield) = b.coinYield;
+                        }
+                    }
+                }
+            }
+            s_farmBuffed = g_config.farmOutputBoost;
+        }
+    }
+
+    // 2. Animal Spawn Boost (PopulationController: 2.5x density, 0.35x interval)
+    if (g_config.animalSpawnBoost || s_animalBuffed) {
+        bool changed = (g_config.animalSpawnBoost != s_animalBuffed);
+        if (changed || (now - s_lastAnimalTick >= 3000)) {
+            s_lastAnimalTick = now;
+            EnsureAttached();
+            static void*  s_typePop = nullptr;
+            static size_t off_density = 0;
+            static size_t off_winterDef = 0;
+            static size_t off_winterSpec = 0;
+            static size_t off_updateInt = 0;
+            static size_t off_actualInt = 0;
+            static bool   s_inited = false;
+            if (!s_inited) {
+                void* cPop = FindClass("Assembly-CSharp", "", "PopulationController");
+                if (cPop) {
+                    s_typePop      = il2cpp_type_get_object(il2cpp_class_get_type(cPop));
+                    off_density    = FieldOffset(cPop, "density");
+                    off_winterDef  = FieldOffset(cPop, "winterDensityDefault");
+                    off_winterSpec = FieldOffset(cPop, "winterDensitySpecial");
+                    off_updateInt  = FieldOffset(cPop, "updateInterval");
+                    off_actualInt  = FieldOffset(cPop, "_actualUpdateInterval");
+                }
+                s_inited = true;
+            }
+            if (s_typePop && (off_density || off_actualInt)) {
+                PruneDeadUnityKeys(s_animalBaselines);
+                void* arr = fn_FindAll(s_typePop, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* p = items[i];
+                        if (!p || !IsUnityObjectAlive(p)) continue;
+                        auto it = s_animalBaselines.find(p);
+                        if (it == s_animalBaselines.end()) {
+                            AnimalPopBaseline b{};
+                            b.density              = off_density    ? *(float*)((char*)p + off_density)    : 0.027f;
+                            b.winterDefault        = off_winterDef  ? *(float*)((char*)p + off_winterDef)  : 0.013f;
+                            b.winterSpecial        = off_winterSpec ? *(float*)((char*)p + off_winterSpec) : 0.013f;
+                            b.updateInterval       = off_updateInt  ? *(float*)((char*)p + off_updateInt)  : 10.0f;
+                            b.actualUpdateInterval = off_actualInt  ? *(float*)((char*)p + off_actualInt)  : 10.0f;
+                            it = s_animalBaselines.emplace(p, b).first;
+                        }
+                        const AnimalPopBaseline& b = it->second;
+                        if (g_config.animalSpawnBoost) {
+                            if (off_density)    *(float*)((char*)p + off_density)    = b.density * 2.5f;
+                            if (off_winterDef)  *(float*)((char*)p + off_winterDef)  = b.winterDefault * 2.5f;
+                            if (off_winterSpec) *(float*)((char*)p + off_winterSpec) = b.winterSpecial * 2.5f;
+                            if (off_updateInt)  *(float*)((char*)p + off_updateInt)  = std::max(1.0f, b.updateInterval * 0.35f);
+                            if (off_actualInt)  *(float*)((char*)p + off_actualInt)  = std::max(1.0f, b.actualUpdateInterval * 0.35f);
+                        } else {
+                            if (off_density)    *(float*)((char*)p + off_density)    = b.density;
+                            if (off_winterDef)  *(float*)((char*)p + off_winterDef)  = b.winterDefault;
+                            if (off_winterSpec) *(float*)((char*)p + off_winterSpec) = b.winterSpecial;
+                            if (off_updateInt)  *(float*)((char*)p + off_updateInt)  = b.updateInterval;
+                            if (off_actualInt)  *(float*)((char*)p + off_actualInt)  = b.actualUpdateInterval;
+                        }
+                    }
+                }
+            }
+            s_animalBuffed = g_config.animalSpawnBoost;
+        }
+    }
+
+    // 3. Berserker Rage (Norse Lands Berserker: 1.5x run speed, 2x damage, 0.5x cooldowns)
+    if (g_config.berserkerRage || s_berserkerBuffed) {
+        bool changed = (g_config.berserkerRage != s_berserkerBuffed);
+        if (changed || (now - s_lastBerserkerTick >= 3000)) {
+            s_lastBerserkerTick = now;
+            EnsureAttached();
+            static void*  s_typeBerserker = nullptr;
+            static size_t off_walk = 0, off_run = 0, off_atkDmg = 0, off_atkCd = 0, off_leapDmg = 0, off_leapCd = 0;
+            static bool   s_inited = false;
+            if (!s_inited) {
+                void* cB = FindClass("Assembly-CSharp", "", "Berserker");
+                if (cB) {
+                    s_typeBerserker = il2cpp_type_get_object(il2cpp_class_get_type(cB));
+                    off_walk    = FieldOffset(cB, "walkSpeed");
+                    off_run     = FieldOffset(cB, "runSpeed");
+                    off_atkDmg  = FieldOffset(cB, "attackDamage");
+                    off_atkCd   = FieldOffset(cB, "attackCooldown");
+                    off_leapDmg = FieldOffset(cB, "leapDamage");
+                    off_leapCd  = FieldOffset(cB, "leapCooldown");
+                }
+                s_inited = true;
+            }
+            if (s_typeBerserker) {
+                PruneDeadUnityKeys(s_berserkerBaselines);
+                void* arr = fn_FindAll(s_typeBerserker, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* bObj = items[i];
+                        if (!bObj || !IsUnityObjectAlive(bObj)) continue;
+                        auto it = s_berserkerBaselines.find(bObj);
+                        if (it == s_berserkerBaselines.end()) {
+                            BerserkerBaseline base{};
+                            base.walkSpeed      = off_walk    ? *(float*)((char*)bObj + off_walk)    : 0.0f;
+                            base.runSpeed       = off_run     ? *(float*)((char*)bObj + off_run)     : 0.0f;
+                            base.attackDamage   = off_atkDmg  ? *(int*)((char*)bObj + off_atkDmg)    : 0;
+                            base.attackCooldown = off_atkCd   ? *(float*)((char*)bObj + off_atkCd)   : 0.0f;
+                            base.leapDamage     = off_leapDmg ? *(int*)((char*)bObj + off_leapDmg)   : 0;
+                            base.leapCooldown   = off_leapCd  ? *(float*)((char*)bObj + off_leapCd)  : 0.0f;
+                            it = s_berserkerBaselines.emplace(bObj, base).first;
+                        }
+                        const BerserkerBaseline& base = it->second;
+                        if (g_config.berserkerRage) {
+                            if (off_walk    && base.walkSpeed > 0.0f)      *(float*)((char*)bObj + off_walk)    = base.walkSpeed * 1.35f;
+                            if (off_run     && base.runSpeed > 0.0f)       *(float*)((char*)bObj + off_run)     = base.runSpeed * 1.5f;
+                            if (off_atkDmg  && base.attackDamage > 0)      *(int*)((char*)bObj + off_atkDmg)    = base.attackDamage * 2;
+                            if (off_atkCd   && base.attackCooldown > 0.0f) *(float*)((char*)bObj + off_atkCd)   = std::max(0.15f, base.attackCooldown * 0.5f);
+                            if (off_leapDmg && base.leapDamage > 0)        *(int*)((char*)bObj + off_leapDmg)   = base.leapDamage * 2;
+                            if (off_leapCd  && base.leapCooldown > 0.0f)   *(float*)((char*)bObj + off_leapCd)  = std::max(0.25f, base.leapCooldown * 0.5f);
+                        } else {
+                            if (off_walk    && base.walkSpeed > 0.0f)      *(float*)((char*)bObj + off_walk)    = base.walkSpeed;
+                            if (off_run     && base.runSpeed > 0.0f)       *(float*)((char*)bObj + off_run)     = base.runSpeed;
+                            if (off_atkDmg  && base.attackDamage > 0)      *(int*)((char*)bObj + off_atkDmg)    = base.attackDamage;
+                            if (off_atkCd   && base.attackCooldown > 0.0f) *(float*)((char*)bObj + off_atkCd)   = base.attackCooldown;
+                            if (off_leapDmg && base.leapDamage > 0)        *(int*)((char*)bObj + off_leapDmg)   = base.leapDamage;
+                            if (off_leapCd  && base.leapCooldown > 0.0f)   *(float*)((char*)bObj + off_leapCd)  = base.leapCooldown;
+                        }
+                    }
+                }
+            }
+            s_berserkerBuffed = g_config.berserkerRage;
+        }
+    }
+
+    // 4. Ninja Speed Boost (Shogun Ninja: 0.5x strike cd, 0.4x star reload, +2 stars, 2x damage)
+    if (g_config.ninjaSpeedBoost || s_ninjaBuffed) {
+        bool changed = (g_config.ninjaSpeedBoost != s_ninjaBuffed);
+        if (changed || (now - s_lastNinjaTick >= 3000)) {
+            s_lastNinjaTick = now;
+            EnsureAttached();
+            static void*  s_typeNinja = nullptr;
+            static size_t off_strikeCd = 0, off_starReload = 0, off_numStars = 0, off_atkDmg = 0;
+            static bool   s_inited = false;
+            if (!s_inited) {
+                void* cN = FindClass("Assembly-CSharp", "", "Ninja");
+                if (cN) {
+                    s_typeNinja    = il2cpp_type_get_object(il2cpp_class_get_type(cN));
+                    off_strikeCd   = FieldOffset(cN, "_strikeCooldown");
+                    off_starReload = FieldOffset(cN, "timeBetweenArrowReloads");
+                    off_numStars   = FieldOffset(cN, "numStars");
+                    off_atkDmg     = FieldOffset(cN, "attackDamage");
+                }
+                s_inited = true;
+            }
+            if (s_typeNinja) {
+                PruneDeadUnityKeys(s_ninjaBaselines);
+                void* arr = fn_FindAll(s_typeNinja, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* nObj = items[i];
+                        if (!nObj || !IsUnityObjectAlive(nObj)) continue;
+                        auto it = s_ninjaBaselines.find(nObj);
+                        if (it == s_ninjaBaselines.end()) {
+                            NinjaBaseline base{};
+                            base.strikeCooldown = off_strikeCd   ? *(float*)((char*)nObj + off_strikeCd)   : 0.7f;
+                            base.starReloadTime = off_starReload ? *(float*)((char*)nObj + off_starReload) : 12.0f;
+                            base.numStars       = off_numStars   ? *(int*)((char*)nObj + off_numStars)     : 3;
+                            base.attackDamage   = off_atkDmg     ? *(int*)((char*)nObj + off_atkDmg)       : 0;
+                            it = s_ninjaBaselines.emplace(nObj, base).first;
+                        }
+                        const NinjaBaseline& base = it->second;
+                        if (g_config.ninjaSpeedBoost) {
+                            if (off_strikeCd   && base.strikeCooldown > 0.0f) *(float*)((char*)nObj + off_strikeCd)   = std::max(0.15f, base.strikeCooldown * 0.5f);
+                            if (off_starReload && base.starReloadTime > 0.0f) *(float*)((char*)nObj + off_starReload) = std::max(1.0f, base.starReloadTime * 0.4f);
+                            if (off_numStars   && base.numStars > 0)          *(int*)((char*)nObj + off_numStars)     = base.numStars + 2;
+                            if (off_atkDmg     && base.attackDamage > 0)      *(int*)((char*)nObj + off_atkDmg)       = base.attackDamage * 2;
+                        } else {
+                            if (off_strikeCd   && base.strikeCooldown > 0.0f) *(float*)((char*)nObj + off_strikeCd)   = base.strikeCooldown;
+                            if (off_starReload && base.starReloadTime > 0.0f) *(float*)((char*)nObj + off_starReload) = base.starReloadTime;
+                            if (off_numStars   && base.numStars > 0)          *(int*)((char*)nObj + off_numStars)     = base.numStars;
+                            if (off_atkDmg     && base.attackDamage > 0)      *(int*)((char*)nObj + off_atkDmg)       = base.attackDamage;
+                        }
+                    }
+                }
+            }
+            s_ninjaBuffed = g_config.ninjaSpeedBoost;
+        }
+    }
+
+    // 5. Rapid Citizen Housing (CitizenHousePayable: 0.25x peasant spawn cooldown)
+    if (g_config.rapidCitizenHousing || s_citizenHouseBuffed) {
+        bool changed = (g_config.rapidCitizenHousing != s_citizenHouseBuffed);
+        if (changed || (now - s_lastCitizenHouseTick >= 3000)) {
+            s_lastCitizenHouseTick = now;
+            EnsureAttached();
+            static void*  s_typeHouse = nullptr;
+            static size_t off_spawnCd = 0;
+            static bool   s_inited = false;
+            if (!s_inited) {
+                void* cH = FindClass("Assembly-CSharp", "", "CitizenHousePayable");
+                if (cH) {
+                    s_typeHouse = il2cpp_type_get_object(il2cpp_class_get_type(cH));
+                    off_spawnCd = FieldOffset(cH, "_cooldownOfSpawning");
+                }
+                s_inited = true;
+            }
+            if (s_typeHouse && off_spawnCd) {
+                PruneDeadUnityKeys(s_citizenHouseBaselines);
+                void* arr = fn_FindAll(s_typeHouse, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* h = items[i];
+                        if (!h || !IsUnityObjectAlive(h)) continue;
+                        auto it = s_citizenHouseBaselines.find(h);
+                        if (it == s_citizenHouseBaselines.end()) {
+                            float baseCd = *(float*)((char*)h + off_spawnCd);
+                            it = s_citizenHouseBaselines.emplace(h, baseCd).first;
+                        }
+                        float baseCd = it->second;
+                        if (baseCd > 0.0f) {
+                            *(float*)((char*)h + off_spawnCd) = g_config.rapidCitizenHousing
+                                ? std::max(1.0f, baseCd * 0.25f)
+                                : baseCd;
+                        }
+                    }
+                }
+            }
+            s_citizenHouseBuffed = g_config.rapidCitizenHousing;
+        }
+    }
+
+    // 6. Charge Damage Boost (PlayerSteed PushablePusher: 3x charge damage)
+    if (g_config.chargeDmgBoost || s_chargeDmgBuffed) {
+        bool changed = (g_config.chargeDmgBoost != s_chargeDmgBuffed);
+        if (changed || (now - s_lastChargeDmgTick >= 3000)) {
+            s_lastChargeDmgTick = now;
+            EnsureAttached();
+            static void*  s_typePusher = nullptr;
+            static size_t off_doesDmg = 0;
+            static size_t off_dmgSrc = 0;
+            static size_t off_damage = 0;
+            static bool   s_inited = false;
+            if (!s_inited) {
+                void* cP = FindClass("Assembly-CSharp", "", "PushablePusher");
+                if (cP) {
+                    s_typePusher = il2cpp_type_get_object(il2cpp_class_get_type(cP));
+                    off_doesDmg  = FieldOffset(cP, "doesDamage");
+                    off_dmgSrc   = FieldOffset(cP, "damageSource");
+                    off_damage   = FieldOffset(cP, "damage");
+                }
+                s_inited = true;
+            }
+            if (s_typePusher && off_doesDmg && off_dmgSrc && off_damage) {
+                PruneDeadUnityKeys(s_chargeDmgBaselines);
+                void* arr = fn_FindAll(s_typePusher, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* p = items[i];
+                        if (!p || !IsUnityObjectAlive(p)) continue;
+                        bool doesDmg = *(bool*)((char*)p + off_doesDmg);
+                        int  dmgSrc  = *(int*)((char*)p + off_dmgSrc);
+                        // DamageSource.PlayerSteed == 128 — never buff Greed/enemy pushers
+                        if (!doesDmg || (dmgSrc & 128) == 0) continue;
+                        auto it = s_chargeDmgBaselines.find(p);
+                        if (it == s_chargeDmgBaselines.end()) {
+                            int baseDmg = *(int*)((char*)p + off_damage);
+                            it = s_chargeDmgBaselines.emplace(p, baseDmg).first;
+                        }
+                        int baseDmg = it->second;
+                        if (baseDmg > 0) {
+                            *(int*)((char*)p + off_damage) = g_config.chargeDmgBoost ? (baseDmg * 3) : baseDmg;
+                        }
+                    }
+                }
+            }
+            s_chargeDmgBuffed = g_config.chargeDmgBoost;
+        }
+    }
 }
 
 void UpdateCampSpawnRate() {

@@ -12,6 +12,7 @@ void InstantCastleUpgrade();
 void UpdateBallistaBoost();
 void UpdateCatapultBoost();
 void UpdateEliteKnights();
+void UpdateLabUnitAndWorldBuffs();
 void StockCatapultBarrels(int count);
 void GetActiveSiegeWeapons(std::vector<void*>& outWeapons);
 void UpdateCampSpawnRate();

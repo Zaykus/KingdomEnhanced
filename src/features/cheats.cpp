@@ -862,6 +862,8 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
             UpdateCatapultBoost();
             extern void UpdateEliteKnights();
             UpdateEliteKnights();
+            extern void UpdateLabUnitAndWorldBuffs();
+            UpdateLabUnitAndWorldBuffs();
         } else if (phase == 2) {
             extern void UpdateCampSpawnRate();
             UpdateCampSpawnRate();

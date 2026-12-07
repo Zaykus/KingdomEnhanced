@@ -413,6 +413,8 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "SLD_RA_RANGE", { "Staff of Ra Range", "权杖攻击范围", "라의 지팡이 사거리", "Alcance de Ra", "Reichweite (Ra)", "Portée (Râ)", "مدى عصا رع" } },
     { "SLD_RA_DMG", { "Staff of Ra Damage", "权杖伤害倍率", "라의 지팡이 피해량", "Daño de Ra", "Schaden (Ra)", "Dégâts (Râ)", "ضرر عصا رع" } },
     { "SLD_RA_COOLDOWN", { "Staff of Ra Cooldown", "权杖冷却倍率", "라의 지팡이 쿨다운", "Recarga de Ra", "Abklingzeit (Ra)", "Recharge (Râ)", "انتظار عصا رع" } },
+    { "CHK_AUTO_GALLOP", { "Auto-Gallop While Moving", "移动时自动疾驰 (无需按Shift)", "이동 시 자동 질주 (Shift 불필요)", "Galope Automático al Moverse", "Auto-Galopp beim Bewegen", "Galop Auto en Mouvement", "عدو تلقائي أثناء الحركة" } },
+    { "SLD_CAMP_MAX_VAGRANTS", { "Vagrant Camp Max Capacity", "游民营地最大人数", "난민 캠프 최대 수용 인원", "Capacidad Máx. de Campamento", "Max. Vagabunden pro Lager", "Capacité Max. des Camps", "الحد الأقصى لمخيم المتشردين" } },
     { "SLD_DROP_COIN_AMT", { "Drop Coins Burst Amount", "单次丢币数量", "동전 드롭 개수", "Cantidad Monedas", "Münzenanzahl", "Quantité Pièces", "كمية إسقاط العملات بالدفعة" } },
     { "SLD_DROP_GEM_AMT", { "Drop Gems Burst Amount", "单次丢宝石数量", "보석 드롭 개수", "Cantidad Gemas", "Edelsteinanzahl", "Quantité Gemmes", "كمية إسقاط الجواهر بالدفعة" } },
 

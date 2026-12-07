@@ -129,6 +129,7 @@ void LoadConfig() {
     g_config.godMode        = GetPrivateProfileIntA("Cheats", "GodMode", 0, g_iniPath) != 0;
     g_config.invincibleArmy = GetPrivateProfileIntA("Cheats", "InvincibleArmy", 0, g_iniPath) != 0;
     g_config.infiniteStamina = GetPrivateProfileIntA("Cheats", "InfiniteStamina", 0, g_iniPath) != 0;
+    g_config.autoGallop      = GetPrivateProfileIntA("Cheats", "AutoGallop", 0, g_iniPath) != 0;
     g_config.noToolCooldowns = GetPrivateProfileIntA("Cheats", "NoToolCooldowns", 0, g_iniPath) != 0;
     g_config.mountNoCooldown = GetPrivateProfileIntA("Cheats", "MountNoCooldown", 0, g_iniPath) != 0;
     g_config.oneCoinEverything = GetPrivateProfileIntA("Cheats", "OneCoinEverything", 0, g_iniPath) != 0;
@@ -171,6 +172,9 @@ void LoadConfig() {
     GetPrivateProfileStringA("Cheats", "CampSpawnRateMult", "1.0", buf, sizeof(buf), g_iniPath);
     g_config.campSpawnRateMult = (float)atof(buf);
     if (g_config.campSpawnRateMult < 0.2f || g_config.campSpawnRateMult > 10.0f) g_config.campSpawnRateMult = 1.0f;
+
+    g_config.campMaxVagrants = GetPrivateProfileIntA("Cheats", "CampMaxVagrants", 2, g_iniPath);
+    if (g_config.campMaxVagrants < 2 || g_config.campMaxVagrants > 20) g_config.campMaxVagrants = 2;
 
     g_config.artemisArrowCount = GetPrivateProfileIntA("Cheats", "ArtemisArrowCount", 10, g_iniPath);
     if (g_config.artemisArrowCount < 1 || g_config.artemisArrowCount > 100) g_config.artemisArrowCount = 10;
@@ -432,10 +436,11 @@ void SaveConfig(bool explicitSave) {
         g_config.fontScale,
         g_config.persistAcrossCampaigns ? 1 : 0);
 
-    fprintf(f, "[Cheats]\nGodMode=%d\nInvincibleArmy=%d\nInfiniteStamina=%d\nNoToolCooldowns=%d\nMountNoCooldown=%d\nOneCoinEverything=%d\nBigBag=%d\nBigBagCapacity=%d\nSpeedIndex=%d\nSpeedMultiplier=%.2f\nPlayerSize=%.2f\nGameSpeed=%.2f\nSpawnUnitCount=%d\nSpawnAtCampfire=%d\nCoinScale=%.2f\nCoinIncomeMult=%.2f\nBagDropMult=%.2f\nCampSpawnRateMult=%.2f\nArtemisArrowCount=%d\nArtemisRange=%.2f\nArtemisDamage=%.2f\nThorStrikes=%d\nThorRange=%.2f\nThorDamage=%.2f\nThorCooldown=%.2f\nRaBeams=%d\nRaRange=%.2f\nRaDamage=%.2f\nRaCooldown=%.2f\n\n",
+    fprintf(f, "[Cheats]\nGodMode=%d\nInvincibleArmy=%d\nInfiniteStamina=%d\nAutoGallop=%d\nNoToolCooldowns=%d\nMountNoCooldown=%d\nOneCoinEverything=%d\nBigBag=%d\nBigBagCapacity=%d\nSpeedIndex=%d\nSpeedMultiplier=%.2f\nPlayerSize=%.2f\nGameSpeed=%.2f\nSpawnUnitCount=%d\nSpawnAtCampfire=%d\nCoinScale=%.2f\nCoinIncomeMult=%.2f\nBagDropMult=%.2f\nCampSpawnRateMult=%.2f\nCampMaxVagrants=%d\nArtemisArrowCount=%d\nArtemisRange=%.2f\nArtemisDamage=%.2f\nThorStrikes=%d\nThorRange=%.2f\nThorDamage=%.2f\nThorCooldown=%.2f\nRaBeams=%d\nRaRange=%.2f\nRaDamage=%.2f\nRaCooldown=%.2f\n\n",
         g_config.godMode ? 1 : 0,
         g_config.invincibleArmy ? 1 : 0,
         g_config.infiniteStamina ? 1 : 0,
+        g_config.autoGallop ? 1 : 0,
         g_config.noToolCooldowns ? 1 : 0,
         g_config.mountNoCooldown ? 1 : 0,
         g_config.oneCoinEverything ? 1 : 0,
@@ -451,6 +456,7 @@ void SaveConfig(bool explicitSave) {
         g_config.coinIncomeMult,
         g_config.bagDropMult,
         g_config.campSpawnRateMult,
+        g_config.campMaxVagrants,
         g_config.artemisArrowCount,
         g_config.artemisRange,
         g_config.artemisDamage,

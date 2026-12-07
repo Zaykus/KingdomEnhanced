@@ -740,6 +740,11 @@ void RenderModMenu() {
             SliderFloatSaved(TR("SLD_TRAVEL_SPEED"), &g_config.speedMultiplier, 0.5f, 10.0f, "%.1fx", 1.0f);
             SliderFloatSaved(TR("SLD_GAME_SPEED"), &g_config.gameSpeed, 0.25f, 3.0f, "%.2fx", 1.0f);
             SliderFloatSaved(TR("SLD_PLAYER_SCALE"), &g_config.playerSize, 0.2f, 3.0f, "%.2fx", 1.0f);
+            if (CheckboxSaved(TR("CHK_AUTO_GALLOP"), &g_config.autoGallop)) {
+                LogAction("Movement", LogType::Action, "Auto-Gallop While Moving %s", g_config.autoGallop ? "ON" : "OFF");
+                ToastToggle("CHK_AUTO_GALLOP", g_config.autoGallop);
+                SaveConfig();
+            }
 
             DrawSectionHeader(TR("SEC_MODULES"));
             if (BeginGrid("MainMod", 2)) {
@@ -1141,6 +1146,7 @@ void RenderModMenu() {
                 }
                 GridCell(0, 2);
                 if (CheckboxSaved(TR("CHK_LARGE_CAMPS"), &g_config.largerCamps)) {
+                    g_config.campMaxVagrants = g_config.largerCamps ? (g_config.campMaxVagrants < 6 ? 6 : g_config.campMaxVagrants) : 2;
                     SaveConfig();
                     ToastToggle("CHK_LARGE_CAMPS", g_config.largerCamps);
                 }
@@ -1481,7 +1487,8 @@ void RenderModMenu() {
 
             ImGui::Spacing();
             SliderIntSaved(TR("SLD_RECRUIT_CAP"), &g_config.recruitCap, 0, 50, 0);
-            SliderFloatSaved(TR("SLD_CAMP_SPAWN_RATE"), &g_config.campSpawnRateMult, 0.5f, 5.0f, "%.1fx", 1.0f);
+            SliderIntSaved(TR("SLD_CAMP_MAX_VAGRANTS"), &g_config.campMaxVagrants, 2, 20, 2);
+            SliderFloatSaved(TR("SLD_CAMP_SPAWN_RATE"), &g_config.campSpawnRateMult, 0.2f, 10.0f, "%.1fx", 1.0f);
 
             // SECTION 3: WORLD BUFFS & DEFENSES
             DrawSectionHeader(TR("SEC_WORLD_BUFF"));

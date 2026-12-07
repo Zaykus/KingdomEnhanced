@@ -967,10 +967,16 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
 
             float mult = g_config.speedMultiplier;
             if (mult <= 0.1f) mult = 1.0f;
-            // Keep walkSpeed at vanilla when mult >= 1.0f so walking animation is never skipped into gallop;
-            // apply speedMultiplier to runSpeed (and scale walkSpeed only when slowing below 1.0x).
-            if (s_origWalk > 0.0f) *(float*)((char*)steed + s_offWalkSpeed) = (mult < 1.0f) ? (s_origWalk * mult) : s_origWalk;
-            if (s_origRun > 0.0f)  *(float*)((char*)steed + s_offRunSpeed)  = s_origRun * mult;
+            if (g_config.autoGallop) {
+                // Auto-gallop while moving: walk at full gallop speed without holding Left Shift
+                if (s_origWalk > 0.0f && s_origRun > 0.0f) *(float*)((char*)steed + s_offWalkSpeed) = s_origRun * mult;
+                if (s_origRun > 0.0f)                      *(float*)((char*)steed + s_offRunSpeed)  = s_origRun * mult;
+            } else {
+                // Keep walkSpeed at vanilla when mult >= 1.0f so walking animation is never skipped into gallop;
+                // apply speedMultiplier to runSpeed (and scale walkSpeed only when slowing below 1.0x).
+                if (s_origWalk > 0.0f) *(float*)((char*)steed + s_offWalkSpeed) = (mult < 1.0f) ? (s_origWalk * mult) : s_origWalk;
+                if (s_origRun > 0.0f)  *(float*)((char*)steed + s_offRunSpeed)  = s_origRun * mult;
+            }
         }
     }
 
@@ -1332,14 +1338,17 @@ static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
 }
 
 static void UpdateLargerBeggarCamps() {
-    static bool s_lastLarger = false;
+    static int s_lastTargetMax = 2;
     static DWORD s_lastCampTick = 0;
     DWORD now = GetTickCount();
-    bool changed = (g_config.largerCamps != s_lastLarger);
-    if (!changed && !g_config.largerCamps) return;
+    int targetMax = (g_config.campMaxVagrants > 2) ? g_config.campMaxVagrants : (g_config.largerCamps ? 6 : 2);
+    if (targetMax < 2) targetMax = 2;
+    if (targetMax > 20) targetMax = 20;
+    bool changed = (targetMax != s_lastTargetMax);
+    if (!changed && targetMax <= 2) return;
     if (!changed && (now - s_lastCampTick < 5000)) return;
     s_lastCampTick = now;
-    s_lastLarger = g_config.largerCamps;
+    s_lastTargetMax = targetMax;
 
     static void* s_tCamp = nullptr;
     static size_t s_offMaxBeggars = 0;
@@ -1357,7 +1366,6 @@ static void UpdateLargerBeggarCamps() {
     if (!arr) return;
     unsigned n = il2cpp_array_length(arr);
     void** items = (void**)((char*)arr + 0x20);
-    int targetMax = g_config.largerCamps ? 6 : 2;
     for (unsigned i = 0; i < n; ++i) {
         if (items[i] && IsUnityObjectAlive(items[i])) {
             *(int*)((char*)items[i] + s_offMaxBeggars) = targetMax;

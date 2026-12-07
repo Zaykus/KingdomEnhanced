@@ -44,6 +44,7 @@ struct ConfigSettings {
     bool godMode = false;
     bool invincibleArmy = false; // Army (Archers, Builders, Knights, etc.) take 0 damage
     bool infiniteStamina = false;
+    bool autoGallop = false;      // Auto-gallop while moving without holding Left Shift
     float speedMultiplier = 1.0f; // Slider 0.5x - 10.0x
     int speedIndex = 0;           // Quick cycle index
     float playerSize = 1.0f;      // Slider 0.2x - 3.0x
@@ -62,6 +63,7 @@ struct ConfigSettings {
     float coinIncomeMult = 1.0f;  // Passive coin income rate
     float bagDropMult = 1.0f;     // Bag drop rate multiplier
     float campSpawnRateMult = 1.0f; // Beggar camp spawn rate multiplier
+    int campMaxVagrants = 2;      // Max vagrants per BeggarCamp (2 = vanilla, up to 20)
 
     // Artemis Bow
     int artemisArrowCount = 10;

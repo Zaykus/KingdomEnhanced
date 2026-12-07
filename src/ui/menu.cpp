@@ -1556,6 +1556,14 @@ void RenderModMenu() {
             }
             SliderFloatSaved(TR("SLD_CATAPULT_RELOAD"), &g_config.catapultReloadMult, 0.001f, 2.0f, "%.3fx");
             SliderFloatSaved(TR("SLD_CATAPULT_SPEED"), &g_config.catapultFlightMult, 1.0f, 5.0f, "%.1fx");
+            if (CheckboxSaved(TR("CHK_CATAPULT_FIRE_BARRELS"), &g_config.catapultFireBarrels)) {
+                LogAction("Catapult", LogType::Action, "Catapult Fire Barrels Mode %s", g_config.catapultFireBarrels ? "ON" : "OFF");
+                ToastToggle("CHK_CATAPULT_FIRE_BARRELS", g_config.catapultFireBarrels);
+                SaveConfig();
+            }
+            if (ImGui::Button(TR("BTN_STOCK_FIRE_BARRELS"), ImVec2(240.0f * scale, 30.0f * scale))) {
+                StockCatapultBarrels(5);
+            }
 
             DrawSectionHeader(TR("SEC_SPACE_BOULDER"));
             if (IsRTL()) {

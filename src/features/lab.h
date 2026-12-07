@@ -11,6 +11,7 @@ void ApplyIndestructibleWalls();
 void InstantCastleUpgrade();
 void UpdateBallistaBoost();
 void UpdateCatapultBoost();
+void StockCatapultBarrels(int count);
 void GetActiveSiegeWeapons(std::vector<void*>& outWeapons);
 void UpdateCampSpawnRate();
 void ResetLabTransitionCaches();

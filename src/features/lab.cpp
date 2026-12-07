@@ -2024,10 +2024,12 @@ void UpdateBallistaBoost() {
 }
 
 void UpdateCatapultBoost() {
-    if (!g_config.catapultBoost && !s_catapultBuffed) return;
+    static bool s_catapultFireApplied = false;
+    if (!g_config.catapultBoost && !s_catapultBuffed && !g_config.catapultFireBarrels && !s_catapultFireApplied) return;
 
     DWORD now = GetTickCount();
-    bool settingsChanged = (s_catapultBuffed != g_config.catapultBoost) ||
+    bool fireChanged = (s_catapultFireApplied != g_config.catapultFireBarrels);
+    bool settingsChanged = (s_catapultBuffed != g_config.catapultBoost) || fireChanged ||
                            (std::abs(g_config.catapultReloadMult - s_lastCatapultReload) > 0.01f) ||
                            (std::abs(g_config.catapultFlightMult - s_lastCatapultFlight) > 0.01f);
     if (!settingsChanged && now - s_lastCatapultTick < 3000) return;
@@ -2040,6 +2042,9 @@ void UpdateCatapultBoost() {
     static size_t off_crankRateForm = 0;
     static size_t off_scanRange = 0;
     static size_t off_scanRangeForm = 0;
+    static size_t off_fireAttacks = 0;
+    static size_t off_curIsOil = 0;
+    static void*  mi_queueOilBarrel = nullptr;
     static bool s_catFieldsInited = false;
 
     if (!s_catFieldsInited) {
@@ -2057,6 +2062,9 @@ void UpdateCatapultBoost() {
             if (!off_scanRange) off_scanRange = FieldOffset(s_classCatapult, "_scanRange");
             off_scanRangeForm = FieldOffset(s_classCatapult, "scanRangeInFormation");
             if (!off_scanRangeForm) off_scanRangeForm = FieldOffset(s_classCatapult, "_scanRangeInFormation");
+            off_fireAttacks = FieldOffset(s_classCatapult, "_fireAttacks");
+            off_curIsOil    = FieldOffset(s_classCatapult, "currentLaunchableIsOil");
+            mi_queueOilBarrel = FindMethod(s_classCatapult, "QueueOilBarrel", 0);
         }
         s_catFieldsInited = (s_classCatapult != nullptr);
     }
@@ -2134,9 +2142,70 @@ void UpdateCatapultBoost() {
                 *(float*)((char*)item + off_scanRange) = s_baseScanRange;
             }
         }
+        // 5. Catapult Fire Barrels ammo mode (_fireAttacks)
+        if (off_fireAttacks) {
+            *(bool*)((char*)item + off_fireAttacks) = g_config.catapultFireBarrels;
+            // If newly enabled while a boulder is already loaded, swap it to a fire barrel immediately
+            if (g_config.catapultFireBarrels && fireChanged && off_curIsOil && mi_queueOilBarrel) {
+                bool isOil = *(bool*)((char*)item + off_curIsOil);
+                if (!isOil) {
+                    void* exc = nullptr;
+                    il2cpp_runtime_invoke(mi_queueOilBarrel, item, nullptr, &exc);
+                }
+            }
+        }
     }
 
     s_catapultBuffed = g_config.catapultBoost;
+    s_catapultFireApplied = g_config.catapultFireBarrels;
+}
+
+void StockCatapultBarrels(int count) {
+    if (count <= 0) return;
+    QueueAction([count]() {
+        EnsureAttached();
+        SeedSiegeCacheIfNeeded();
+
+        static void* s_cCat = nullptr;
+        static void* s_miQueueOil = nullptr;
+        if (!s_cCat) {
+            s_cCat = FindClass("Assembly-CSharp", "", "Catapult");
+            if (s_cCat) s_miQueueOil = FindMethod(s_cCat, "QueueOilBarrel", 0);
+        }
+        if (!s_miQueueOil) {
+            LogAction("Catapult", LogType::Error, "Catapult Fire Barrel API unavailable");
+            return;
+        }
+
+        std::vector<void*> catapults;
+        AcquireSRWLockExclusive(&s_siegeCacheLock);
+        for (auto it = s_liveCatapults.begin(); it != s_liveCatapults.end(); ) {
+            if (!*it || !IsUnityObjectAlive(*it)) {
+                it = s_liveCatapults.erase(it);
+                continue;
+            }
+            catapults.push_back(*it);
+            ++it;
+        }
+        ReleaseSRWLockExclusive(&s_siegeCacheLock);
+
+        if (catapults.empty()) {
+            LogAction("Catapult", LogType::Info, "No active catapults found on this island");
+            return;
+        }
+
+        int stocked = 0;
+        for (void* cat : catapults) {
+            if (!cat || !IsUnityObjectAlive(cat)) continue;
+            for (int i = 0; i < count; ++i) {
+                void* exc = nullptr;
+                il2cpp_runtime_invoke(s_miQueueOil, cat, nullptr, &exc);
+                if (exc) break;
+            }
+            stocked++;
+        }
+        LogAction("Catapult", LogType::Success, "Loaded +%d fire barrels onto %d catapult(s)", count, stocked);
+    });
 }
 
 void UpdateCampSpawnRate() {

@@ -124,6 +124,7 @@ struct ConfigSettings {
 
     // Lab - Catapult
     bool catapultBoost = false;
+    bool catapultFireBarrels = false; // Toggle catapult ammo to always fire Fire Barrels
     float catapultReloadMult = 1.0f;
     float catapultFlightMult = 1.0f;
     float spaceBoulderSpeed = 16.0f;

@@ -105,11 +105,13 @@ jobs:
             return $t
           }
 
-          $records = ($rawLog -join "`n") -split "`x1e"
+          $recSep = [char]0x1e
+          $fldSep = [char]0x1f
+          $records = ($rawLog -join "`n") -split [regex]::Escape($recSep)
           foreach ($rec in $records) {
             $rec = $rec.Trim()
             if (-not $rec) { continue }
-            $parts = $rec -split "`x1f", 3
+            $parts = $rec -split [regex]::Escape($fldSep), 3
             if ($parts.Length -lt 2) { continue }
             $sha = $parts[0].Trim()
             $subj = $parts[1].Trim()

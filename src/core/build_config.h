@@ -1,7 +1,7 @@
 #pragma once
 
 // Channel selector passed via compiler flag:
-//   -DKE_BUILD_DEV=0  -> Public release build (Music Hub enabled, displays v0.7.4-alpha)
+//   -DKE_BUILD_DEV=0  -> Public release build (Music Hub enabled, displays v0.7.5-alpha)
 //   -DKE_BUILD_DEV=1  -> Dev build (Music Hub enabled, displays "Dev" with no version number)
 #ifndef KE_BUILD_DEV
 #define KE_BUILD_DEV 0

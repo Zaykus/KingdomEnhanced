@@ -2,7 +2,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.7.4--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
+[![Release](https://img.shields.io/badge/Release-v0.7.5--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DirectX%2011%20%2F%2012)-blue.svg)](#)
 [![Unity Engine](https://img.shields.io/badge/Unity-IL2CPP%2064--bit-lightgrey.svg)](#)
 [![License](https://img.shields.io/badge/License-MIT%20%2F%20Educational-green.svg)](#legal-disclaimer--eula-compliance)
@@ -25,7 +25,7 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 </div>
 
-Everything added across the `0.7.0`–`0.7.4` series (for players upgrading from `0.6.x`):
+Everything added across the `0.7.0`–`0.7.5` series (for players upgrading from `0.6.x`):
 
 - **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**:
   - **4 Pharaoh Divine Weapons**: Equip **Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, and **Scepter of Khonsu** directly into the monarch's hands in Pharaoh Lands.
@@ -142,7 +142,7 @@ Everything added across the `0.7.0`–`0.7.4` series (for players upgrading from
 
 </div>
 
-1. Download the latest release archive (`KingdomEnhanced-v0.7.4-alpha.zip`).
+1. Download the latest release archive (`KingdomEnhanced-v0.7.5-alpha.zip`).
 2. Extract the archive contents (`version.dll` and `README.txt`).
 3. Move `version.dll` directly into your Kingdom Two Crowns game folder (the directory containing `KingdomTwoCrowns.exe`):
    - *Example Steam path*: `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`

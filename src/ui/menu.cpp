@@ -1250,6 +1250,11 @@ void RenderModMenu() {
                     SaveConfig();
                     ToastToggle("CHK_REPAIR_WALLS", g_config.indestructibleWalls);
                 }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_REPAIR_WALLS"), &g_config.autoRepairWalls)) {
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_REPAIR_WALLS", g_config.autoRepairWalls);
+                }
                 ImGui::EndTable();
             }
 

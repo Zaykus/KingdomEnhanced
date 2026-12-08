@@ -92,6 +92,7 @@ struct ConfigSettings {
     // World / Lab
     bool bloodMoonDisabled = false;
     bool indestructibleWalls = false;
+    bool autoRepairWalls = false;
     bool lockSummer = false;
     bool clearWeather = false;
     bool coinsStayDry = false;

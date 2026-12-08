@@ -232,6 +232,7 @@ void LoadConfig() {
     // Lab & Hard
     g_config.bloodMoonDisabled    = GetPrivateProfileIntA("Lab", "BloodMoonDisabled", 0, g_iniPath) != 0;
     g_config.indestructibleWalls  = GetPrivateProfileIntA("Lab", "IndestructibleWalls", 0, g_iniPath) != 0;
+    g_config.autoRepairWalls      = GetPrivateProfileIntA("Lab", "AutoRepairWalls", 0, g_iniPath) != 0;
     g_config.lockSummer           = GetPrivateProfileIntA("Lab", "LockSummer", 0, g_iniPath) != 0;
     g_config.clearWeather         = GetPrivateProfileIntA("Lab", "ClearWeather", 0, g_iniPath) != 0;
     g_config.coinsStayDry         = GetPrivateProfileIntA("Lab", "CoinsStayDry", 0, g_iniPath) != 0;
@@ -483,9 +484,10 @@ void SaveConfig(bool explicitSave) {
         g_config.builderEfficiency,
         g_config.largerCamps ? 1 : 0);
 
-    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
+    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nAutoRepairWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
         g_config.bloodMoonDisabled ? 1 : 0,
         g_config.indestructibleWalls ? 1 : 0,
+        g_config.autoRepairWalls ? 1 : 0,
         g_config.lockSummer ? 1 : 0,
         g_config.clearWeather ? 1 : 0,
         g_config.coinsStayDry ? 1 : 0,

@@ -311,6 +311,7 @@ void ResetCheatsToVanilla() {
     g_config.coinsStayDry = false;
     g_config.bloodMoonDisabled = false;
     g_config.indestructibleWalls = false;
+    g_config.autoRepairWalls = false;
     g_config.lockSummer = false;
     g_config.archerFireArrows = false;
     g_config.archerFireBoost = false;
@@ -703,6 +704,8 @@ float GetLiveMonarchX() {
     return s_liveMonarchX.load(std::memory_order_relaxed);
 }
 
+static void UpdateAutoRepairWalls();
+
 // Player.Update hook
 static size_t s_offWalkSpeed = 0, s_offRunSpeed = 0;
 static size_t s_offDisableSwitching = 0, s_offBlockPayment = 0;
@@ -883,6 +886,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
             UpdateEliteKnights();
             extern void UpdateLabUnitAndWorldBuffs();
             UpdateLabUnitAndWorldBuffs();
+            UpdateAutoRepairWalls();
         } else if (phase == 2) {
             extern void UpdateCampSpawnRate();
             UpdateCampSpawnRate();
@@ -5459,6 +5463,113 @@ void TransferKnightSquad(int fromSide, int toSide) {
             LogAction("SquadTransfer", LogType::Info, "%s", TR_RAW("TOAST_SQUAD_NONE"));
         }
     });
+}
+
+static void UpdateAutoRepairWalls() {
+    if (g_isExiting || !g_isGamePlaying || !g_config.autoRepairWalls || g_config.indestructibleWalls) return;
+    static DWORD s_lastWallRepairTick = 0;
+    DWORD now = GetTickCount();
+    if (now - s_lastWallRepairTick < 2000) return;
+    s_lastWallRepairTick = now;
+
+    void* k = GetKingdomSingleton();
+    if (!IsUnityObjectAlive(k)) return;
+
+    static size_t s_offWalls = 0;
+    static size_t s_offWallDmg = 0;
+    static size_t s_offFullRep = 0;
+    static size_t s_offDestHandled = 0;
+    static size_t s_offDmgHp = 0;
+    static size_t s_offDmgInitHp = 0;
+    static void*  s_miGetMaxHp = nullptr;
+    static void*  s_miUpdateGfx = nullptr;
+    static void*  s_miSetHp = nullptr;
+    static bool   s_wallRepInited = false;
+    if (!s_wallRepInited) {
+        void* cK = FindClass("Assembly-CSharp", "", "Kingdom");
+        if (cK) {
+            s_offWalls = FieldOffset(cK, "_walls");
+            if (!s_offWalls) s_offWalls = FieldOffset(cK, "walls");
+        }
+        void* cW = FindClass("Assembly-CSharp", "", "Wall");
+        if (cW) {
+            s_offWallDmg     = FieldOffset(cW, "_damageable");
+            s_offFullRep     = FieldOffset(cW, "fullyRepaired");
+            s_offDestHandled = FieldOffset(cW, "destructionHandled");
+            s_miGetMaxHp     = FindMethod(cW, "GetTotalMaxHitPoints", 0);
+            s_miUpdateGfx    = FindMethod(cW, "UpdateGraphics", 0);
+        }
+        void* cD = FindClass("Assembly-CSharp", "", "Damageable");
+        if (cD) {
+            s_offDmgHp     = FieldOffset(cD, "_hitPoints");
+            if (!s_offDmgHp) s_offDmgHp = FieldOffset(cD, "hitPoints");
+            s_offDmgInitHp = FieldOffset(cD, "initialHitPoints");
+            s_miSetHp      = FindMethod(cD, "set_hitPoints", 1);
+        }
+        s_wallRepInited = true;
+    }
+    if (!s_offWalls || !s_offWallDmg || !s_offDmgHp) return;
+
+    void* wallCol = *(void**)((char*)k + s_offWalls);
+    if (!IsValidUserPointer(wallCol)) return;
+
+    typedef int  (*t_GetMaxHp)(void*, const void*);
+    typedef void (*t_SetHp)(void*, int, const void*);
+    typedef void (*t_UpdateGfx)(void*, const void*);
+    t_GetMaxHp  fnGetMaxHp  = s_miGetMaxHp  ? (t_GetMaxHp)MethodPtr(s_miGetMaxHp)   : nullptr;
+    t_SetHp     fnSetHp     = s_miSetHp     ? (t_SetHp)MethodPtr(s_miSetHp)         : nullptr;
+    t_UpdateGfx fnUpdateGfx = s_miUpdateGfx ? (t_UpdateGfx)MethodPtr(s_miUpdateGfx) : nullptr;
+
+    auto TryRepairWall = [&](void* w) {
+        if (!IsUnityObjectAlive(w)) return;
+        if (s_offDestHandled && *(bool*)((char*)w + s_offDestHandled)) return;
+        void* dmg = *(void**)((char*)w + s_offWallDmg);
+        if (!IsUnityObjectAlive(dmg)) return;
+        int curHp = *(int*)((char*)dmg + s_offDmgHp);
+        int maxHp = fnGetMaxHp ? fnGetMaxHp(w, s_miGetMaxHp) : (s_offDmgInitHp ? *(int*)((char*)dmg + s_offDmgInitHp) : 0);
+        if (maxHp <= 0 && s_offDmgInitHp) maxHp = *(int*)((char*)dmg + s_offDmgInitHp);
+        if (curHp > 0 && maxHp > 0 && curHp < maxHp) {
+            if (fnSetHp) fnSetHp(dmg, maxHp, s_miSetHp);
+            else *(int*)((char*)dmg + s_offDmgHp) = maxHp;
+            if (s_offFullRep) *(bool*)((char*)w + s_offFullRep) = true;
+            if (fnUpdateGfx) fnUpdateGfx(w, s_miUpdateGfx);
+        }
+    };
+
+    // Kingdom._walls is HashSet<Wall> (check _slots/_lastIndex) or List<Wall> (_items/_size)
+    void* colKlass = *(void**)wallCol;
+    static size_t s_offSlots = 0, s_offLastIdx = 0;
+    static void*  s_cachedWallColKlass = nullptr;
+    if (colKlass && colKlass != s_cachedWallColKlass) {
+        s_cachedWallColKlass = colKlass;
+        s_offSlots   = FieldOffset(colKlass, "_slots");
+        if (!s_offSlots) s_offSlots = FieldOffset(colKlass, "m_slots");
+        s_offLastIdx = FieldOffset(colKlass, "_lastIndex");
+        if (!s_offLastIdx) s_offLastIdx = FieldOffset(colKlass, "m_lastIndex");
+    }
+    if (s_offSlots && s_offLastIdx) {
+        void* slotsArr = *(void**)((char*)wallCol + s_offSlots);
+        int lastIdx = *(int*)((char*)wallCol + s_offLastIdx);
+        if (IsValidUserPointer(slotsArr) && lastIdx > 0 && lastIdx <= 2048) {
+            size_t arrLen = *(size_t*)((char*)slotsArr + 0x18);
+            if (lastIdx > (int)arrLen) lastIdx = (int)arrLen;
+            char* base = (char*)slotsArr + 0x20;
+            for (int i = 0; i < lastIdx; ++i) {
+                char* slot = base + (i * 16);
+                if (*(int*)(slot + 0) < 0) continue;
+                TryRepairWall(*(void**)(slot + 8));
+            }
+        }
+    } else {
+        void* itemsArr = *(void**)((char*)wallCol + 0x10);
+        int sz = *(int*)((char*)wallCol + 0x18);
+        if (IsValidUserPointer(itemsArr) && sz > 0 && sz <= 512) {
+            void** items = (void**)((char*)itemsArr + 0x20);
+            for (int i = 0; i < sz; ++i) {
+                TryRepairWall(items[i]);
+            }
+        }
+    }
 }
 
 void RepairAllWalls() {

@@ -45,16 +45,16 @@ void LoadAllFonts() {
         0
     };
 
-    // Full CJK Unified glyph ranges covering all Chinese characters (e.g. 忒 in Artemis Bow, teleportation strings)
-    static const ImWchar fullChineseRanges[] = {
-        0x0020, 0x00FF, // Basic Latin
-        0x2000, 0x206F, // General Punctuation
-        0x3000, 0x30FF, // CJK Symbols and Punctuation
-        0x31F0, 0x31FF, // CJK Extensions
-        0x4E00, 0x9FAF, // CJK Unified Ideographs (covers 20,902 characters)
-        0xFF00, 0xFFEF, // Halfwidth and Fullwidth Forms
-        0
-    };
+    // Compact Simplified Chinese ranges (~2,500 common glyphs + extra mod chars like 忒)
+    // Cuts atlas build from 41,804 glyphs (4096x4096, ~1s freeze) to ~5,000 glyphs (~8x faster!)
+    static ImVector<ImWchar> s_chineseRanges;
+    if (s_chineseRanges.empty()) {
+        ImFontGlyphRangesBuilder builder;
+        builder.AddRanges(io.Fonts->GetGlyphRangesChineseSimplifiedCommon());
+        builder.AddText("忒弩炮投石车神像隐士小屋游民营地贪婪");
+        builder.BuildRanges(&s_chineseRanges);
+    }
+    const ImWchar* chineseRanges = s_chineseRanges.Data;
 
     // Arabic glyph ranges covering Standard, Presentation Forms-A and Presentation Forms-B
     static const ImWchar arabicRanges[] = {
@@ -83,7 +83,7 @@ void LoadAllFonts() {
         cfg.MergeMode = true;
         cfg.OversampleH = 1;
         cfg.OversampleV = 1;
-        io.Fonts->AddFontFromFileTTF(cnPath, 16.0f, &cfg, fullChineseRanges);
+        io.Fonts->AddFontFromFileTTF(cnPath, 16.0f, &cfg, chineseRanges);
         Log("Fonts: Merged complete CJK Chinese glyphs into universal font from %s", cnPath);
     }
 
@@ -134,7 +134,7 @@ void LoadAllFonts() {
         cfg.MergeMode = true;
         cfg.OversampleH = 1;
         cfg.OversampleV = 1;
-        io.Fonts->AddFontFromFileTTF(cnBoldPath, 16.0f, &cfg, fullChineseRanges);
+        io.Fonts->AddFontFromFileTTF(cnBoldPath, 16.0f, &cfg, chineseRanges);
     }
 
     // Merge Korean into Bold Font

@@ -1316,7 +1316,7 @@ void UpdateMonitorData() {
         s_lastPoiTick = now;
         s_lastPoiSteed = steed;
         snap.points = PointList();
-        int findAllBudget = 2; // Cap full-heap FindObjectsOfType calls to at most 2 per 250ms tick!
+        int findAllBudget = 1; // Cap full-heap FindObjectsOfType calls to at most 1 per 250ms tick!
         bool morePoiTypesPending = false;
         float minX = playerPos.x - 150.0f;
         float maxX = playerPos.x + 150.0f;

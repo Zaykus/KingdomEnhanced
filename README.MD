@@ -21,39 +21,46 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 
 <div align="center">
 
-## What's New in v0.7.x-alpha
+## What's New in v0.7.5-alpha
 
 </div>
 
-Everything added across the `0.7.0`–`0.7.5` series (for players upgrading from `0.6.x`):
+`v0.7.5-alpha` is our biggest quality-of-life, menu design, and performance update yet — rebuilt around player feedback and compatible with **Kingdom Two Crowns v2.4.6 – v2.5.1 (including Pharaoh Lands DLC)**:
 
-- **Full Pharaoh Lands DLC Support (v2.4.6+ / Unity `6000.3.8f1`)**:
-  - **4 Pharaoh Divine Weapons**: Equip **Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, and **Scepter of Khonsu** directly into the monarch's hands in Pharaoh Lands.
-  - **7 Pharaoh Lands Mounts**: Spawn, ride, and track **Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, and **Skeleton Horse** across the Spawner, Monitor HUD, Minimap, and Encyclopedia Catalog.
-  - **New Units, Hermit, Statue, Greed & Weather**: Full support for **Javelin Throwers** (spawner + live census), **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, and **Clear Weather** sandstorm suppression (`SandstormController`).
-- **Royal Music Hub (`[ MUSIC ]` Tab)**:
-  - Full native in-game soundtrack jukebox with active campaign/biome track browser, live seekbar, and transport controls (**Prev / Play / Pause / Stop / Next**).
-  - Playback **Speed / Pitch** control (`0.50x`–`2.00x`), **Repeat Off / One / All / Shuffle**, **Lock Track**, persistent **Favorites** playlist, **Music-Only Mode** (mute game SFX while keeping music playing), smooth crossfades, song toasts, and configurable **Play/Pause** & **Next Track** hotkeys.
-- **1 Coin Everything & Mount Ability No Cooldown (`Cheats`)**:
-  - **1 Coin Everything**: Toggle so every coin-based payable across the kingdom costs just **1 coin** without modifying Gem unlocks or permanently altering saved prices.
-  - **Mount Ability No Cooldown**: Remove cooldown timers on all mount abilities across every campaign and DLC.
-- **Cut Selected Trees (`T`), Auto-Chop & Split Camp Protection (`Lab`)**:
-  - Press **`T`** (configurable in Settings) or use **Cut Selected / Marked Trees** to fell marked trees immediately with full coin yields, or enable **Auto-Chop Selected Trees** so every tree you mark falls on the spot.
-  - Added independent **Protect Vagrant Camps** and **Protect Merchant Camp** checkboxes when clearing forests near walls (without falsely blocking Hermit Cabins).
-- **Expanded Tool Drops**:
-  - Added **Drop Scythe (Farmer)** across all campaigns, **Drop Javelin** & **Drop Papyrus Scroll** (Workers & Farmers) in Pharaoh Lands, and enabled **Drop Pike** across Medieval, Dead Lands, Call of Olympus, and Pharaoh Lands.
-- **Instant Top Island Map & Accurate POIs**:
-  - Newly built walls, farmhouses, citizen houses, and repaired boats/wharves appear immediately on the panoramic Top Island Map, and the Merchant's cabin is properly labeled as **Merchant House** (never misidentified as a Campfire/Camp).
-- **Quick Teleport, Remote Shop Hotkeys, Always-Visible Cursor & Staff of Ra Buffs**:
-  - **Quick Teleport (`Cheats`)**: One-click teleport buttons for **Town Center / Campfire**, **Leftmost Wall**, **Rightmost Wall**, and **Farmland (Cycle)** across all farm plots.
-  - **Remote Shop Instant Buy Hotkeys (`Settings -> Hotkeys`)**: Customizable hotkeys (`1` Archer, `2` Worker, `3` Farmer, `4` Pike/Ninja/Javelin, `5` Fire Barrel) to buy directly from built shops with on-screen toast confirmations.
-  - **Always Show Mouse Cursor (`Settings -> Modules`)**: Keep the medieval cursor visible in-game so you can hover, click, and right-click directly on the Top Island Map without opening the menu.
-  - **Staff of Ra Tuning (`Cheats -> Divine Weapons`)**: Adjustable **Solar Beams Fired**, **Range**, **Damage**, and **Cooldown** sliders matching Artemis's Bow and Thor's Hammer.
-- **DirectX 11 Hardening, Safe Update Checker, Detailed Logs & Stability**:
-  - Hardened DX11 overlay rendering (`Present1` hook, typeless/sRGB/MSAA RTV fallbacks, font atlas GPU size guard, predication state preservation, and device-switch recovery).
-  - Fixed startup crash on already-loaded saves (`UpdateStaminaData` game-thread `ImGui::GetIO` race + batched `MH_QueueEnableHook`/`MH_ApplyQueued` startup), cross-DLC mount persistence across reconnect/save switches (`SteedX.GetPrefabPath`), early boat launch skipping Castle Knight shields, Staff of Ra `F` crash, Player Scale revert, Buoyant Currency / Larger Beggar Camps / Ballista worker guard, and extended-session cache pruning.
-  - Added a safe read-only **GitHub Releases Update Notifier** + automated GitHub Actions CI (`.github/workflows/main.yml`) free of AV dropper triggers, plus optional **Detailed Runtime Logs (Menu Only)** with filter pills (`All`, `Action`, `Success`, `Error`, `Detail`).
-  - Fixed new-island spawner availability, pause-menu `"Biome X session loaded"` toast spam & input issues, and expanded complete **7-language localization** (EN, ZH, KO, ES, DE, FR, AR RTL) across all new features.
+- **Brand-New 10-Tab Menu Redesign**:
+  - Replaced the old cluttered `Cheats` / `Lab` / `Actions` layout with **10 clean, purpose-built tabs** and zero duplicate controls:
+    1. **Player** — Survival & Cooldowns (God Mode, Infinite Stamina, No Tool/Mount Cooldowns, Charge Damage Boost, Auto-Feed Mount, Aura Duration), Movement & Scaling (Travel Speed, Game Speed, Player Scale, Auto-Gallop), Quick Teleport, and all 12 Divine Weapons with Artemis/Thor/Ra sliders.
+    2. **Economy** — Quick Resources, Big Bag (`100`–`1000`), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Nearby Coin Shrines, Coin/Bag multipliers, and the full Royal Banker Vault (Deposit/Withdraw/Sweep + Auto-Bank Overflow + Auto-Sweep).
+    3. **Army** — Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, Drop Tools & Weapons, Squad Rally (L/R), Archery & Unit Buffs (Fire Arrows, Fire Rate, Elite Knights with 3 sliders, Berserker Rage, Ninja Speed), and Siege Weaponry (Ballista, Catapult + Fire Barrels + +5 Loader, Space Boulder).
+    4. **Kingdom** — Time, Weather & Seasons, Kingdom & Technology (Castle Upgrade, Repair Walls, Indestructible Walls, Auto-Repair Damaged Walls, Complete Boat, Stone/Iron Tech), Builders & Forest (Instant Build, Hyper Builders, Clear Forest, Cut Selected Trees, Auto-Chop, Protect Vagrant & Merchant Camps), and Population & Wildlife (Larger Camps, Rapid Citizen Housing, Animal Spawn Boost, Recruit Cap, Camp Max Vagrants & Spawn Rate).
+    5. **Spawner** — Spawn Citizens, Hermits, Animals, Mounts, and Greed at your chosen location.
+    6. **Hard Mode** — Custom difficulty multipliers (Waves, Speed, Portals, Queen HP, Threat) & No Crown Stealing.
+    7. **Monitor** — Live census, POI list, Encyclopedia Catalog, and Tactical Radar.
+    8. **Music Hub** — Full in-game soundtrack jukebox, pitch/speed, repeat/shuffle, favorites, and track lock.
+    9. **Settings** — 7 Languages, HUD & Overlay toggles, UI/Font scaling presets (`1080p`/`1440p`/`4K`), full Hotkeys customization, Quick Presets (`QoL Only`, `Sandbox`, `Hardcore`), and 2 Custom Save/Load Profile Slots.
+    10. **Logs** — Live filterable runtime log viewer (`All`, `Action`, `Success`, `Error`, `Detail`).
+- **New Quality-of-Life & Gameplay Features**:
+  - **Blood Moon Countdown**: Live `Blood Moon: Xd` / `Blood Moon TONIGHT` indicator built right into the Top-Center HUD.
+  - **Auto-Repair Damaged Walls**: Automatically heals damaged walls back to full health while keeping Greed damage realistic (with **Indestructible Walls** renamed for clarity).
+  - **Auto-Feed Mount & Auto-Gallop**: Keep your mount permanently well-fed without grazing, and enable automatic sprinting while moving.
+  - **Auto-Pay Nearby Coin Shrines**: Automatically pays nearby coin-based shrines as you ride past (strictly coins only — never auto-spends Gems).
+  - **Expanded Remote Shop Hotkeys (`1`–`7`)**: Buy **Archer (`1`)**, **Worker (`2`)**, **Farmer (`3`)**, **Pike/Ninja/Javelin (`4`)**, **Fire Barrel (`5`)**, **Knight Banner (`6`)**, and **Iron Sword (`7`)** from anywhere on the island.
+  - **Config Presets & Custom Save Slots**: Switch instantly between **QoL Only**, **Sandbox**, and **Hardcore**, or save/load up to **2 custom personal profiles**.
+  - **Unit, Siege & World Controls**: **Elite Knights** (customizable Speed, Coin Capacity, and Attack Speed sliders), **Catapult Fire Barrels & +5 Barrel Loader**, **Vagrant Camp Capacity & Spawn Rate** sliders, **Customizable Launch Boulder Hotkey** (rebind or disable `Space` in Settings), plus **Farm Output Boost**, **Animal Spawn Boost**, **Berserker Rage**, **Ninja Speed Boost**, **Rapid Citizen Housing**, and **Charge Damage Boost**.
+- **Major Performance, Smoothness & Stability Overhaul**:
+  - **Much Faster First Load**: Eliminated the first-load freeze when entering a world so the mod and HUD appear smoothly without stalling the game.
+  - **Silky-Smooth Movement & Radar**: Fixed micro-stutter while riding/dismounting, smoothed out island transitions, and optimized map/radar updates for large late-game kingdoms.
+  - **Stronger Camp Protection & Bug Fixes**: Hardened **Protect Vagrant Camps** and **Protect Merchant Camp** so camps stay safe even if nearby trees are cleared (also helping shield against the vanilla Pharaoh Lands camp-ruin bug), and fixed **Buoyant Currency** so saved/overflow coins can always be picked back up cleanly.
+
+<details>
+<summary><b>Earlier v0.7.0 – v0.7.4 Highlights (for players upgrading from v0.6.x)</b></summary>
+
+- **Full Pharaoh Lands DLC Support**: All 4 Pharaoh Divine Weapons (**Staff of Ra** with custom sliders, **Book of the Dead**, **Flail of Anubis**, **Scepter of Khonsu**), all 7 Pharaoh Mounts (**Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, **Skeleton Horse**), **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, **Drop Javelin / Papyrus Scroll / Scythe**, and sandstorm suppression.
+- **Royal Music Hub**: Full native soundtrack jukebox with seekbar, speed/pitch (`0.50x`–`2.00x`), repeat/shuffle, lock track, favorites, Music-Only Mode, and media hotkeys.
+- **Quick Teleport, Cut Selected Trees (`T`), Auto-Chop, 1 Coin Everything, Mount Ability No Cooldown & Always Show Cursor**.
+- **DirectX 11/12 Hardening, Read-Only Update Notifier & Full 7-Language Localization** (EN, ZH, KO, ES, DE, FR, AR RTL).
+
+</details>
 
 ---
 
@@ -63,52 +70,34 @@ Everything added across the `0.7.0`–`0.7.5` series (for players upgrading from
 
 </div>
 
-### 1. Monarch, Economy & Royal Banking
-- **invincible Mode & Infinite Stamina**: Complete invulnerability for your monarch against all Greed attacks, plus unlimited sprint for any mount without tiring or eating grass.
-- **Speed Multipliers & Resizer**: Adjustable monarch move speed (1.0x to 5.0x) and dynamic visual scale adjustments.
-- **Expanded Royal Purse**: Configurable big bag capacity presets (100, 250, 500, or 1000 coins) that persist cleanly across islands.
-- **Royal Banker Vault Controls**: Deposit +10 and Withdraw -10 coins directly to/from the Banker without manual coin dropping.
-- **Smart Ground Coin Sweeper**: Automatically collects coins dropped from hunting, farming, and water spills into the bank vault with payment animation immunity.
-- **Auto-Bank Overflow**: Automatically sweeps excess coins into the vault when the purse is full to prevent water loss.
+### 1. Player, Economy & Royal Banking
+- **Survival & Mount QoL**: Invincible Mode, Infinite Stamina, No Tool/Mount Cooldowns, **Auto-Feed Mount**, **Auto-Gallop**, Charge Damage Boost, Travel/Game Speed multipliers, Player Scale, and Quick Teleport (Town Center, Farmland Cycle, Left/Right Wall).
+- **Divine Artifacts & Relics**: Equip and customize all 12 legendary weapons (including Thor's Hammer, Artemis's Bow, Staff of Ra, Book of the Dead, Flail of Anubis, Scepter of Khonsu, and more).
+- **Expanded Royal Purse & Economy**: Big Bag presets (`100`–`1000` coins), **1 Coin Everything**, **Buoyant Currency**, **Farm Output Boost**, **Auto-Pay Nearby Coin Shrines**, Coin Income & Bag Drop multipliers.
+- **Royal Banker Vault Controls**: Deposit/Withdraw directly, **Smart Ground Coin Sweeper**, and **Auto-Bank Overflow**.
 
-### 2. Military, Combat & Tactical Defense
-- **Knight Squad Tactical Transfer**: Rally and transfer Knight squads to the Left or Right frontier wall with coordinated unit march logic.
-- **Drop Tools Suite**: Spawn worker hammers, archer bows, pikes, katanas, and Norse round shields anywhere on the map with biome availability checks and idle peasant validation.
-- **Norse Lands Round Shields**: Equips all citizen types (Archers, Builders, Farmers, Peasants) to form defensive shieldwalls effortlessly.
-- **Standalone Flaming Arrows**: Toggles fire arrow upgrades on archers without altering attack speed.
-- **Independent Fire Rate Sliders**: Fine-tune Ground Archer fire rate and Watchtower fire rate independently (1.0x to 5.0x).
-- **Divine Artifacts & Relics**: Equip and fire legendary mythical weapons (Thor's Hammer, Hel's Scythe, Heimdall's Horn, Artemis Bow) with functional handsocket attachments.
-- **Combat Utilities**: Instant Kill All Enemies, Destroy Portals, and Catapult boulder launch (`Spacebar`) factoring monarch facing direction.
+### 2. Army, Siege & Tactical Defense
+- **Military & Squad Control**: Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, and Left/Right **Knight Squad Rally**.
+- **Drop Tools & Weapons**: Drop Bows, Hammers, Scythes, Pikes, Katanas, Javelins, Papyrus Scrolls, and Norse Round Shields anywhere on the island.
+- **Unit Buffs & Archery**: Standalone Flaming Arrows, independent Ground Archer & Watchtower fire rates, **Elite Knights** (with Speed, Coin Capacity, and Attack Speed sliders), **Berserker Rage**, and **Ninja Speed Boost**.
+- **Siege Weaponry**: Ballista helpers, **Catapult Fire Barrels & +5 Loader**, and customizable **Launch Catapult Boulder** hotkey.
 
-### 3. Unit, Mount & Greed Spawner
-- **Civilian & Combatant Spawner**: Spawn Peasants/Villagers, Vagrants/Beggars, Archers, Builders/Workers, Farmers, Pikemen, Knights, Berserkers, and Ninjas.
-- **Mount & Hermit Spawner**: Spawn all 27+ mounts across all DLCs with duplicate prevention, plus Hermits and wildlife.
-- **Greed Wave Spawner**: Spawn Greedlings, Masked Greed, Breeders, Crown Stealers, Floaters, Crushers, Greed Knights, and Greed Archers.
-- **Unified Target Coordinates**: Select whether spawned units appear near the Monarch, at the Castle Center, at the Left Wall, or at the Right Wall.
+### 3. Kingdom, Builders & World Controls
+- **Walls, Castle & Boat**: One-click Castle Upgrade, Instant Wall Repair, **Indestructible Walls**, **Auto-Repair Damaged Walls**, Stone/Iron Tech unlocks, and **Complete & Launch Boat**.
+- **Builders & Forest**: Instant Build, Hyper Builders, **Cut Selected Trees (`T`)**, **Auto-Chop**, Smart Edge-Wall Forest Clearing, and hardened **Protect Vagrant Camps** & **Protect Merchant Camp** shields.
+- **Time, Weather & Population**: Instant Season/Weather switches, Lock Summer, Clear Weather, Skip Phase/Day, Disable Blood Moon, **Larger Camps**, **Rapid Citizen Housing**, **Animal Spawn Boost**, and **Camp Capacity & Spawn Rate** sliders.
 
-### 4. Kingdom Maintenance & World Lab
-- **Instant Wall Repair**: Restore all defensive fortifications across the island to 100% HP with a single click.
-- **Complete & Launch Boat**: Automatically repairs unbuilt shipwrecks, purchases missing parts, stacks materials, mounts hull pieces, and pushes the vessel directly to the dock.
-- **Smart Edge-Wall Forest Clearing**: Safely clears trees strictly outside outermost perimeter walls (West, East, or Both) while protecting vagrant camp and merchant sanctuaries (>18m clearance).
-- **Weather & Season Controller**: Switch instantaneously between Spring, Summer, Autumn, or Winter, lock eternal summer, or set Clear, Rain, Fog, or Storm weather.
-- **Time Controls**: Skip days, fast-forward to dawn or nightfall, and disable Blood Moons.
+### 4. Spawner & Hard Mode
+- **Full Spawner**: Spawn Citizens, Hermits, Animals, all 27+ Mounts across every DLC, and all Greed types at your chosen target location (Monarch, Castle, Left Wall, or Right Wall).
+- **Custom Hard Mode**: Scale Greed wave size, speed, portal strength, Queen HP, threat level, and toggle No Crown Stealing.
 
-### 5. Symmetrical Panoramic Minimap (M)
-- **Dead-Center Castle Projection**: Symmetrical dual-wing coordinate system pins the Castle/Campfire at the exact 50% dead-center of the screen regardless of island terrain asymmetry.
-- **Full Island Tracking**: Real-time positions of your Monarch, Castle, Walls, Portals, Vagrant Camps, Hermits, Steeds, and Greed waves (`Ctrl+F` toggles Full Island Reveal).
-- **Interactive POI Context Menu**: Right-click any minimap icon to Teleport Here, Recruit Vagrants, Destroy Portals, or Repair Walls.
-- **Quick Filter Pills**: Toggle specific categories (All, Camps, Mounts, Shrines/Chests, Defense, Threats) with zero frame stutter.
+### 5. Symmetrical Panoramic Minimap (M), Monitor HUD (F4) & Top Bar (F5)
+- **Dead-Center Castle Minimap**: Real-time tracking of Monarch, Castle, Walls, Portals, Vagrant Camps, Merchant House, Hermits, Steeds, and Greed (`Ctrl+F` toggles Full Island Reveal; right-click any icon for Teleport/Actions).
+- **Live Monitor HUD & Blood Moon Countdown**: Real-time citizen census, fortifications, economy, mount stamina (`N`), and a live **Blood Moon Countdown** on the Top-Center HUD (`F5`).
+- **Profiles & Presets**: Instant **QoL Only**, **Sandbox**, and **Hardcore** presets plus **2 Custom Save/Load Profile Slots**, UI/Font scaling presets (`1080p`/`1440p`/`4K`), and full **7-language localization** (including RTL Arabic).
 
-### 6. Kingdom Monitor HUD (F4) & Top Status Bar (F5)
-- **Real-Time Census**: Live demographic breakdown (Peasants, Archers, Builders, Knights, Squires, Pikemen, Ninjas, Farmers, Javelin Throwers, Beggars).
-- **Fortifications & Economy**: Fortified perimeter status, standing walls, portal counts, purse coins, vault coins, and gems.
-- **Mount Telemetry**: Active steed name, mount feed status, and live stamina gauge (`N` toggles the Mount Stamina Bar).
-- **Customizable Appearance & Top Bar**: Configurable F5 / F4-sync Top Status Bar hotkey, adjustable background opacity sliders, and full 7-language localization including Right-to-Left (RTL) Arabic.
-
-### 7. Royal Music Hub (`[ MUSIC ]` Tab)
-- **In-Game Soundtrack Jukebox**: Browse and play any track from the active campaign/biome with a live seekbar and full transport controls (Prev / Play / Pause / Stop / Next).
-- **Playback Controls & Mixer**: Adjust Speed/Pitch (`0.50x`–`2.00x`), switch Repeat modes (`Off` / `One` / `All` / `Shuffle`), **Lock Track** against game overrides, save persistent **Favorites**, enable **Music-Only Mode** (mute game SFX while keeping music playing), and use smooth crossfades.
-- **Media Hotkeys**: Bind custom **Music Play/Pause** and **Next Track** hotkeys directly in Settings.
+### 6. Royal Music Hub
+- **In-Game Soundtrack Jukebox**: Browse and play any track from the active campaign/biome with live seekbar, Speed/Pitch (`0.50x`–`2.00x`), Repeat/Shuffle, **Lock Track**, persistent **Favorites**, **Music-Only Mode**, smooth crossfades, and custom media hotkeys.
 
 ---
 
@@ -126,13 +115,14 @@ Everything added across the `0.7.0`–`0.7.5` series (for players upgrading from
 | **M** | Toggle Symmetrical Panoramic Top Minimap |
 | **N** | Toggle Mount Stamina Gauge |
 | **Ctrl + F** | Toggle Minimap Full Island Reveal |
-| **Spacebar** | Launch Catapult Boulder (in facing direction) |
+| **Spacebar** | Launch Catapult Boulder (customizable or disableable in Settings) |
 | **C** | Drop Coins (Configurable burst amount) |
 | **G** | Drop Gems (Configurable burst amount) |
 | **T** | Cut Selected / Marked Trees (Configurable) |
 | **F** | Trigger Equipped Divine Weapon Special Ability |
+| **1 – 7** | Remote Shop Instant Buy (`1` Archer, `2` Worker, `3` Farmer, `4` Pike/Ninja/Javelin, `5` Fire Barrel, `6` Knight Banner, `7` Iron Sword) |
 
-*All hotkeys (including optional Auto-Chop Trees and Music Play/Pause & Next Track hotkeys) can be customized in-game via **Menu -> Settings** or directly in `KingdomEnhanced.ini`.*
+*All hotkeys (including Remote Shop, Launch Boulder, Auto-Chop Trees, and Music Play/Pause & Next Track) can be customized or disabled in-game via **Menu -> Settings -> Hotkeys** or directly in `KingdomEnhanced.ini`.*
 
 ---
 

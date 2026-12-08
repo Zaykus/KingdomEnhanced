@@ -558,3 +558,183 @@ void SaveConfig(bool explicitSave) {
         LogAction("Config", LogType::Success, "Saved settings to %s (Lang=%s, Bold=%s, Scale=%.2fx, Font=%.2fx)", g_iniPath, langStr, g_config.boldFont ? "ON" : "OFF", g_config.uiScale, g_config.fontScale);
     }
 }
+
+static bool s_slotChecked[3] = { false, false, false };
+static bool s_slotExists[3]  = { false, false, false };
+
+static bool BuildSlotIniPath(int slot, char* outBuf, size_t outCap) {
+    if (slot < 1 || slot > 2 || !outBuf || outCap < 32) return false;
+    if (!g_iniPath[0]) GetIniPath();
+    char dir[MAX_PATH];
+    strncpy_s(dir, sizeof(dir), g_iniPath, _TRUNCATE);
+    char* slash = strrchr(dir, '\\');
+    if (!slash) return false;
+    *(slash + 1) = '\0';
+    snprintf(outBuf, outCap, "%sKingdomEnhanced_Slot%d.ini", dir, slot);
+    return true;
+}
+
+bool HasConfigSlot(int slot) {
+    if (slot < 1 || slot > 2) return false;
+    if (!s_slotChecked[slot]) {
+        char path[MAX_PATH];
+        if (BuildSlotIniPath(slot, path, sizeof(path))) {
+            DWORD attr = GetFileAttributesA(path);
+            s_slotExists[slot] = (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
+        }
+        s_slotChecked[slot] = true;
+    }
+    return s_slotExists[slot];
+}
+
+bool SaveConfigSlot(int slot) {
+    char slotPath[MAX_PATH];
+    if (!BuildSlotIniPath(slot, slotPath, sizeof(slotPath))) return false;
+    SaveConfig(false);
+    AcquireSRWLockExclusive(&g_configIoLock);
+    BOOL ok = CopyFileA(g_iniPath, slotPath, FALSE);
+    ReleaseSRWLockExclusive(&g_configIoLock);
+    if (ok) {
+        s_slotExists[slot] = true;
+        s_slotChecked[slot] = true;
+        LogAction("Config", LogType::Success, "Saved custom config to Slot %d", slot);
+        return true;
+    }
+    LogAction("Config", LogType::Error, "Failed to save custom config to Slot %d", slot);
+    return false;
+}
+
+bool LoadConfigSlot(int slot) {
+    char slotPath[MAX_PATH];
+    if (!BuildSlotIniPath(slot, slotPath, sizeof(slotPath))) return false;
+    if (!HasConfigSlot(slot)) return false;
+    AcquireSRWLockExclusive(&g_configIoLock);
+    BOOL ok = CopyFileA(slotPath, g_iniPath, FALSE);
+    ReleaseSRWLockExclusive(&g_configIoLock);
+    if (!ok) {
+        LogAction("Config", LogType::Error, "Failed to load custom config from Slot %d", slot);
+        return false;
+    }
+    LoadConfig();
+    LogAction("Config", LogType::Info, "Loaded custom config from Slot %d", slot);
+    return true;
+}
+
+static void ResetGameplayConfigForPreset() {
+    // Player & Survival
+    g_config.godMode = false;
+    g_config.infiniteStamina = false;
+    g_config.invincibleArmy = false;
+    g_config.noToolCooldowns = false;
+    g_config.mountNoCooldown = false;
+    g_config.speedMultiplier = 1.0f;
+    g_config.gameSpeed = 1.0f;
+    g_config.playerSize = 1.0f;
+    g_config.autoGallop = false;
+
+    // Economy
+    g_config.bigBag = false;
+    g_config.bigBagCapacity = 100;
+    g_config.oneCoinEverything = false;
+    g_config.coinIncomeMult = 1.0f;
+    g_config.bagDropMult = 1.0f;
+    g_config.autoBankOverflow = false;
+    g_config.autoSweepCoinsToBank = false;
+    g_config.coinsStayDry = false;
+    g_config.farmOutputBoost = false;
+
+    // Builders & World
+    g_config.instantBuild = false;
+    g_config.hyperBuilders = false;
+    g_config.builderSpeedMult = 1.0f;
+    g_config.builderEfficiency = 1.0f;
+    g_config.largerCamps = false;
+    g_config.campMaxVagrants = 2;
+    g_config.campSpawnRateMult = 1.0f;
+    g_config.bloodMoonDisabled = false;
+    g_config.indestructibleWalls = false;
+    g_config.autoRepairWalls = false;
+    g_config.lockSummer = false;
+    g_config.clearWeather = false;
+    g_config.instantDaySkip = false;
+    g_config.autoChopTrees = false;
+    g_config.rapidCitizenHousing = false;
+    g_config.animalSpawnBoost = false;
+    g_config.recruitCap = 0;
+
+    // Army & Siege
+    g_config.archerFireArrows = false;
+    g_config.archerFireBoost = false;
+    g_config.archerFireRate = 1.6f;
+    g_config.towerFireBoost = false;
+    g_config.towerFireRate = 2.0f;
+    g_config.berserkerRage = false;
+    g_config.ninjaSpeedBoost = false;
+    g_config.eliteKnights = false;
+    g_config.ballistaBoost = false;
+    g_config.ballistaReloadMult = 1.0f;
+    g_config.ballistaFlightMult = 1.0f;
+    g_config.catapultBoost = false;
+    g_config.catapultFireBarrels = false;
+    g_config.catapultReloadMult = 1.0f;
+    g_config.catapultFlightMult = 1.0f;
+    g_config.chargeDmgBoost = false;
+    g_config.buffAuraDuration = 1.0f;
+
+    // Hard Mode
+    g_config.waveMultiplier = 1.0f;
+    g_config.enemySpeedMultiplier = 1.0f;
+    g_config.portalSpawnRate = 1.0f;
+    g_config.greedQueenHPScale = 1.0f;
+    g_config.directorThreatMult = 1.0f;
+    g_config.noCrownStealing = false;
+}
+
+void ApplyConfigPreset(int preset) {
+    ResetGameplayConfigForPreset();
+    if (preset == 0) {
+        // QoL Only: clean vanilla difficulty with helpful HUD & QoL tweaks
+        g_config.enableMinimap = true;
+        g_config.enableStaminaBar = true;
+        g_config.showTopBarHud = true;
+        g_config.autoGallop = true;
+        g_config.autoBankOverflow = true;
+        g_config.coinsStayDry = true;
+        g_config.protectCampsWhenClearing = true;
+        g_config.protectMerchantCamp = true;
+        LogAction("Preset", LogType::Success, "Applied preset: QoL Only");
+    } else if (preset == 1) {
+        // Sandbox / God Mode: full creative & power toggles
+        g_config.godMode = true;
+        g_config.infiniteStamina = true;
+        g_config.invincibleArmy = true;
+        g_config.noToolCooldowns = true;
+        g_config.mountNoCooldown = true;
+        g_config.speedMultiplier = 2.0f;
+        g_config.autoGallop = true;
+        g_config.bigBag = true;
+        g_config.bigBagCapacity = 500;
+        g_config.oneCoinEverything = true;
+        g_config.autoBankOverflow = true;
+        g_config.autoSweepCoinsToBank = true;
+        g_config.coinsStayDry = true;
+        g_config.farmOutputBoost = true;
+        g_config.instantBuild = true;
+        g_config.indestructibleWalls = true;
+        g_config.archerFireArrows = true;
+        g_config.eliteKnights = true;
+        g_config.rapidCitizenHousing = true;
+        g_config.animalSpawnBoost = true;
+        g_config.chargeDmgBoost = true;
+        LogAction("Preset", LogType::Success, "Applied preset: Sandbox");
+    } else if (preset == 2) {
+        // Hardcore Challenge: zero player cheats, tougher Greed waves
+        g_config.waveMultiplier = 2.0f;
+        g_config.enemySpeedMultiplier = 1.35f;
+        g_config.portalSpawnRate = 1.5f;
+        g_config.greedQueenHPScale = 2.0f;
+        g_config.directorThreatMult = 1.5f;
+        LogAction("Preset", LogType::Success, "Applied preset: Hardcore");
+    }
+    SaveConfig(false);
+}

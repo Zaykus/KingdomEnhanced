@@ -171,6 +171,10 @@ extern ConfigSettings g_config;
 
 void LoadConfig();
 void SaveConfig(bool explicitSave = false);
+void ApplyConfigPreset(int preset); // 0=QoL Only, 1=Sandbox, 2=Hardcore
+bool SaveConfigSlot(int slot);      // slot 1..2
+bool LoadConfigSlot(int slot);      // slot 1..2
+bool HasConfigSlot(int slot);       // cached slot existence check
 
 #if KE_ENABLE_MUSIC_HUB
 // Thread-safe accessors for musicFavorites (used across UI and main game thread)

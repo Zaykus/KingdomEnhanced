@@ -2209,6 +2209,82 @@ void RenderModMenu() {
             }
 
             DrawSectionHeader(TR("SEC_SAVE_LOAD"));
+            DrawAlignedText(ImVec4(0.85f, 0.78f, 0.58f, 1.0f), TR("LBL_PRESETS"));
+            auto RefreshAfterPreset = [&]() {
+                QueueAction([]() {
+                    RefreshWalletCapacity();
+                    UpdateBuilderBuffs();
+                    if (g_config.instantBuild) UpdateInstantBuild();
+                    if (g_config.indestructibleWalls) ApplyIndestructibleWalls();
+                });
+#if KE_ENABLE_MUSIC_HUB
+                SyncMusicSettingsOnMainThread();
+#endif
+            };
+            if (BeginGrid("PresetBtns", 3)) {
+                GridCell(0, 3);
+                if (ImGui::Button(TR("BTN_PRESET_QOL"), ImVec2(-FLT_MIN, 32))) {
+                    ApplyConfigPreset(0);
+                    RefreshAfterPreset();
+                    AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Success, "%s", TR_RAW("BTN_PRESET_QOL"));
+                }
+                GridCell(1, 3);
+                if (ImGui::Button(TR("BTN_PRESET_SANDBOX"), ImVec2(-FLT_MIN, 32))) {
+                    ApplyConfigPreset(1);
+                    RefreshAfterPreset();
+                    AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Success, "%s", TR_RAW("BTN_PRESET_SANDBOX"));
+                }
+                GridCell(2, 3);
+                if (ImGui::Button(TR("BTN_PRESET_HARDCORE"), ImVec2(-FLT_MIN, 32))) {
+                    ApplyConfigPreset(2);
+                    RefreshAfterPreset();
+                    AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Success, "%s", TR_RAW("BTN_PRESET_HARDCORE"));
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::Spacing();
+            DrawAlignedText(ImVec4(0.85f, 0.78f, 0.58f, 1.0f), TR("LBL_CUSTOM_SLOTS"));
+            if (BeginGrid("SlotBtns", 4)) {
+                GridCell(0, 4);
+                if (ImGui::Button(TR("BTN_SAVE_SLOT1"), ImVec2(-FLT_MIN, 30))) {
+                    if (SaveConfigSlot(1)) AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Success, "%s", TR_RAW("BTN_SAVE_SLOT1"));
+                }
+                GridCell(1, 4);
+                bool hasS1 = HasConfigSlot(1);
+                if (!hasS1) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_LOAD_SLOT1"), ImVec2(-FLT_MIN, 30))) {
+                    if (LoadConfigSlot(1)) {
+                        RefreshAfterPreset();
+                        AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Info, "%s", TR_RAW("BTN_LOAD_SLOT1"));
+                    }
+                }
+                if (!hasS1) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", TR("TIP_SLOT_EMPTY"));
+                }
+
+                GridCell(2, 4);
+                if (ImGui::Button(TR("BTN_SAVE_SLOT2"), ImVec2(-FLT_MIN, 30))) {
+                    if (SaveConfigSlot(2)) AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Success, "%s", TR_RAW("BTN_SAVE_SLOT2"));
+                }
+                GridCell(3, 4);
+                bool hasS2 = HasConfigSlot(2);
+                if (!hasS2) ImGui::BeginDisabled();
+                if (ImGui::Button(TR("BTN_LOAD_SLOT2"), ImVec2(-FLT_MIN, 30))) {
+                    if (LoadConfigSlot(2)) {
+                        RefreshAfterPreset();
+                        AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Info, "%s", TR_RAW("BTN_LOAD_SLOT2"));
+                    }
+                }
+                if (!hasS2) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", TR("TIP_SLOT_EMPTY"));
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::Spacing();
             if (BeginGrid("ConfigBtns", 2)) {
                 GridCell(0, 2);
                 if (ImGui::Button(TR("BTN_SAVE_CONFIG"), ImVec2(-FLT_MIN, 36))) {
@@ -2218,9 +2294,7 @@ void RenderModMenu() {
                 GridCell(1, 2);
                 if (ImGui::Button(TR("BTN_LOAD_CONFIG"), ImVec2(-FLT_MIN, 36))) {
                     LoadConfig();
-#if KE_ENABLE_MUSIC_HUB
-                    SyncMusicSettingsOnMainThread();
-#endif
+                    RefreshAfterPreset();
                     AddToast(TR_RAW("TOAST_MOD_TAG"), LogType::Info, "%s", TR_RAW("TOAST_CONFIG_LOADED"));
                 }
                 ImGui::EndTable();

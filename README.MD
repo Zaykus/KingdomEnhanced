@@ -46,11 +46,11 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
   - **Auto-Pay Nearby Coin Shrines**: Automatically pays nearby coin-based shrines as you ride past (strictly coins only — never auto-spends Gems).
   - **Expanded Remote Shop Hotkeys (`1`–`7`)**: Buy **Archer (`1`)**, **Worker (`2`)**, **Farmer (`3`)**, **Pike/Ninja/Javelin (`4`)**, **Fire Barrel (`5`)**, **Knight Banner (`6`)**, and **Iron Sword (`7`)** from anywhere on the island.
   - **Config Presets & Custom Save Slots**: Switch instantly between **QoL Only**, **Sandbox**, and **Hardcore**, or save/load up to **2 custom personal profiles**.
-  - **Unit, Siege & World Controls**: **Elite Knights** (customizable Speed, Coin Capacity, and Attack Speed sliders), **Catapult Fire Barrels & +5 Barrel Loader**, **Vagrant Camp Capacity & Spawn Rate** sliders, **Customizable Launch Boulder Hotkey** (rebind or disable `Space` in Settings), plus **Farm Output Boost**, **Animal Spawn Boost**, **Berserker Rage**, **Ninja Speed Boost**, **Rapid Citizen Housing**, and **Charge Damage Boost**.
+  - **Unit, Siege & World Controls**: **Elite Knights** (sliders for Squad Size, Coin Capacity, and Shield HP), **Catapult Fire Barrels & +5 Barrel Loader**, **Vagrant Camp Capacity & Spawn Rate** sliders, **Customizable Launch Boulder Hotkey** (rebind or disable `Space` in Settings), plus **Farm Output Boost**, **Animal Spawn Boost**, **Berserker Rage**, **Ninja Speed Boost**, **Rapid Citizen Housing**, and **Charge Damage Boost**.
 - **Major Performance, Smoothness & Stability Overhaul**:
   - **Much Faster First Load**: Eliminated the first-load freeze when entering a world so the mod and HUD appear smoothly without stalling the game.
   - **Silky-Smooth Movement & Radar**: Fixed micro-stutter while riding/dismounting, smoothed out island transitions, and optimized map/radar updates for large late-game kingdoms.
-  - **Stronger Camp Protection & Bug Fixes**: Hardened **Protect Vagrant Camps** and **Protect Merchant Camp** so camps stay safe even if nearby trees are cleared (also helping shield against the vanilla Pharaoh Lands camp-ruin bug), and fixed **Buoyant Currency** so saved/overflow coins can always be picked back up cleanly.
+  - **Stronger Camp Protection & Bug Fixes**: Hardened **Protect Vagrant Camps** and **Protect Merchant Camp** so camps stay safe even if nearby trees are cleared, and fixed **Buoyant Currency** so saved/overflow coins can always be picked back up cleanly.
 
 <details>
 <summary><b>Earlier v0.7.0 – v0.7.4 Highlights (for players upgrading from v0.6.x)</b></summary>
@@ -79,7 +79,7 @@ Created by **Zaykus** as the official standalone continuation and complete nativ
 ### 2. Army, Siege & Tactical Defense
 - **Military & Squad Control**: Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, and Left/Right **Knight Squad Rally**.
 - **Drop Tools & Weapons**: Drop Bows, Hammers, Scythes, Pikes, Katanas, Javelins, Papyrus Scrolls, and Norse Round Shields anywhere on the island.
-- **Unit Buffs & Archery**: Standalone Flaming Arrows, independent Ground Archer & Watchtower fire rates, **Elite Knights** (with Speed, Coin Capacity, and Attack Speed sliders), **Berserker Rage**, and **Ninja Speed Boost**.
+- **Unit Buffs & Archery**: Standalone Flaming Arrows, independent Ground Archer & Watchtower fire rates, **Elite Knights** (with Squad Size, Coin Capacity, and Shield HP sliders), **Berserker Rage**, and **Ninja Speed Boost**.
 - **Siege Weaponry**: Ballista helpers, **Catapult Fire Barrels & +5 Loader**, and customizable **Launch Catapult Boulder** hotkey.
 
 ### 3. Kingdom, Builders & World Controls

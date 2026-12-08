@@ -21,6 +21,7 @@ struct ConfigSettings {
     int buyBarrelKey = '5';      // Remote Shop: Buy Explosive Barrel
     int buyKnightKey = '6';      // Remote Shop: Buy Knight Shield (Keep)
     int buySwordKey  = '7';      // Remote Shop: Buy Iron Sword (Forge)
+    int boulderKey   = VK_SPACE; // Launch Catapult Boulder hotkey (0 = Disabled)
     int dropCoinCount = 10;
     int dropGemCount = 2;
 

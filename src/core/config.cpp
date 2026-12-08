@@ -90,6 +90,7 @@ void LoadConfig() {
     g_config.buyBarrelKey      = GetPrivateProfileIntA("Keybinds", "BuyBarrelKey", '5', g_iniPath);
     g_config.buyKnightKey      = GetPrivateProfileIntA("Keybinds", "BuyKnightKey", '6', g_iniPath);
     g_config.buySwordKey       = GetPrivateProfileIntA("Keybinds", "BuySwordKey", '7', g_iniPath);
+    g_config.boulderKey        = GetPrivateProfileIntA("Keybinds", "BoulderKey", VK_SPACE, g_iniPath);
 #if KE_ENABLE_MUSIC_HUB
     g_config.musicPlayPauseKey = GetPrivateProfileIntA("Keybinds", "MusicPlayPauseKey", 0, g_iniPath);
     g_config.musicNextKey      = GetPrivateProfileIntA("Keybinds", "MusicNextKey", 0, g_iniPath);
@@ -415,19 +416,19 @@ void SaveConfig(bool explicitSave) {
     fprintf(f, "[General]\nLanguage=%s\n\n", langStr);
 
 #if KE_ENABLE_MUSIC_HUB
-    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nBuyArcherKey=%d\nBuyWorkerKey=%d\nBuyFarmerKey=%d\nBuyPikeKey=%d\nBuyBarrelKey=%d\nBuyKnightKey=%d\nBuySwordKey=%d\nMusicPlayPauseKey=%d\nMusicNextKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
+    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nBuyArcherKey=%d\nBuyWorkerKey=%d\nBuyFarmerKey=%d\nBuyPikeKey=%d\nBuyBarrelKey=%d\nBuyKnightKey=%d\nBuySwordKey=%d\nBoulderKey=%d\nMusicPlayPauseKey=%d\nMusicNextKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
         g_config.menuKey, g_config.mapKey, g_config.staminaKey,
         g_config.dropCoinsKey, g_config.dropGemsKey, g_config.cutTreesKey, g_config.autoChopKey, g_config.topBarKey,
         g_config.buyArcherKey, g_config.buyWorkerKey, g_config.buyFarmerKey, g_config.buyPikeKey, g_config.buyBarrelKey,
-        g_config.buyKnightKey, g_config.buySwordKey,
+        g_config.buyKnightKey, g_config.buySwordKey, g_config.boulderKey,
         g_config.musicPlayPauseKey, g_config.musicNextKey,
         g_config.dropCoinCount, g_config.dropGemCount);
 #else
-    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nBuyArcherKey=%d\nBuyWorkerKey=%d\nBuyFarmerKey=%d\nBuyPikeKey=%d\nBuyBarrelKey=%d\nBuyKnightKey=%d\nBuySwordKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
+    fprintf(f, "[Keybinds]\nMenuKey=%d\nMapKey=%d\nStaminaKey=%d\nDropCoinsKey=%d\nDropGemsKey=%d\nCutTreesKey=%d\nAutoChopKey=%d\nTopBarKey=%d\nBuyArcherKey=%d\nBuyWorkerKey=%d\nBuyFarmerKey=%d\nBuyPikeKey=%d\nBuyBarrelKey=%d\nBuyKnightKey=%d\nBuySwordKey=%d\nBoulderKey=%d\nDropCoinCount=%d\nDropGemCount=%d\n\n",
         g_config.menuKey, g_config.mapKey, g_config.staminaKey,
         g_config.dropCoinsKey, g_config.dropGemsKey, g_config.cutTreesKey, g_config.autoChopKey, g_config.topBarKey,
         g_config.buyArcherKey, g_config.buyWorkerKey, g_config.buyFarmerKey, g_config.buyPikeKey, g_config.buyBarrelKey,
-        g_config.buyKnightKey, g_config.buySwordKey,
+        g_config.buyKnightKey, g_config.buySwordKey, g_config.boulderKey,
         g_config.dropCoinCount, g_config.dropGemCount);
 #endif
 

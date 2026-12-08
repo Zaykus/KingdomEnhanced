@@ -437,6 +437,7 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "LBL_BUY_BARREL_KEY", { "Remote Buy: Fire Barrel Hotkey", "远程购买: 爆炸桶热键", "원격 구매: 화염통 단축키", "Compra Remota: Barril Explosivo", "Fernkauf: Feuerfass", "Achat à Distance: Baril Explosif", "شراء عن بُعد: برميل متفجر" } },
     { "LBL_BUY_KNIGHT_KEY", { "Remote Buy: Knight Banner Hotkey", "远程购买: 骑士旗帜热键", "원격 구매: 기사 깃발 단축키", "Compra Remota: Estandarte Caballero", "Fernkauf: Ritterbanner", "Achat à Distance: Bannière Chevalier", "شراء عن بُعد: راية الفارس" } },
     { "LBL_BUY_SWORD_KEY", { "Remote Buy: Iron Sword Hotkey", "远程购买: 铁剑热键", "원격 구매: 철검 단축키", "Compra Remota: Espada de Hierro", "Fernkauf: Eisenschwert", "Achat à Distance: Épée de Fer", "شراء عن بُعد: سيف حديدي" } },
+    { "LBL_BOULDER_KEY", { "Launch Boulder (Catapult) Hotkey", "发射投石巨石热键", "투석기 바위 발사 단축키", "Atajo Lanzar Roca (Catapulta)", "Katapult-Fels Taste", "Raccourci Lancer Rocher", "مفتاح إطلاق صخرة المنجنيق" } },
     { "SEC_RA", { "Staff of Ra (Pharaoh Lands)", "拉之权杖 (法老之地)", "라의 지팡이 (파라오의 땅)", "Báculo de Ra (Tierra del Faraón)", "Stab des Ra (Pharaonenland)", "Bâton de Râ (Terres du Pharaon)", "عصا رع (أرض الفراعنة)" } },
     { "SLD_RA_BEAMS", { "Solar Beams Fired", "太阳光束数量", "태양 광선 수", "Rayos Solares", "Sonnenstrahlen", "Rayons Solaires", "عدد أشعة الشمس" } },
     { "SLD_RA_RANGE", { "Staff of Ra Range", "权杖攻击范围", "라의 지팡이 사거리", "Alcance de Ra", "Reichweite (Ra)", "Portée (Râ)", "مدى عصا رع" } },

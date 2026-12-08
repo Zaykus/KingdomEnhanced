@@ -2130,6 +2130,18 @@ void RenderModMenu() {
             DrawRemoteBuyKey("##BuyKnightKeyCombo", "LBL_BUY_KNIGHT_KEY", g_config.buyKnightKey);
             DrawRemoteBuyKey("##BuySwordKeyCombo",  "LBL_BUY_SWORD_KEY",  g_config.buySwordKey);
 
+            ImGui::Spacing();
+            const char* boulderKeyNames[] = { "Space", "B", "G", "V", "X", "Q", "E", "F6", "F7", "F8", TR("KEY_NONE_OPT") };
+            const int   boulderKeyCodes[] = { VK_SPACE, 'B', 'G', 'V', 'X', 'Q', 'E', VK_F6, VK_F7, VK_F8, 0 };
+            int curBoulderIdx = 10;
+            for (int k = 0; k < 11; ++k) {
+                if (boulderKeyCodes[k] == g_config.boulderKey) { curBoulderIdx = k; break; }
+            }
+            if (DrawLabeledCombo("##BoulderKeyCombo", "LBL_BOULDER_KEY", &curBoulderIdx, boulderKeyNames, 11, 130.0f * scale)) {
+                g_config.boulderKey = boulderKeyCodes[curBoulderIdx];
+                SaveConfig();
+            }
+
 #if KE_ENABLE_MUSIC_HUB
             ImGui::Spacing();
             const char* musicPPKeyNames[] = { TR("KEY_NONE_OPT"), "Media Play/Pause", "P", "F8", "F9", "F10" };

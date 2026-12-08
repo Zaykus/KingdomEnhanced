@@ -204,24 +204,25 @@ static void EnsureStaminaInited() {
     inited = true;
 }
 
-void UpdateStaminaData() {
-    static DWORD s_lastStamUpdateTick = 0;
-    DWORD now = GetTickCount();
-    // Throttle to ~60Hz (16ms) so high-refresh displays (144Hz/240Hz) don't spam camera projections
-    if (now - s_lastStamUpdateTick < 16) return;
-    s_lastStamUpdateTick = now;
+static void ClearStaminaScreenPos() {
+    AcquireSRWLockExclusive(&g_stamLock);
+    g_stam[0].hasScreenPos = false;
+    g_stam[1].hasScreenPos = false;
+    ReleaseSRWLockExclusive(&g_stamLock);
+}
 
+void UpdateStaminaData() {
     if (g_isExiting || !g_isGamePlaying) {
-        AcquireSRWLockExclusive(&g_stamLock);
-        g_stam[0].hasScreenPos = false;
-        g_stam[1].hasScreenPos = false;
-        ReleaseSRWLockExclusive(&g_stamLock);
+        ClearStaminaScreenPos();
         return;
     }
 
     EnsureStaminaInited();
     void* player = GetCurrentPlayer();
-    if (!IsUnityObjectAlive(player)) return;
+    if (!IsUnityObjectAlive(player)) {
+        ClearStaminaScreenPos();
+        return;
+    }
 
     void* steed = nullptr;
     if (mi_player_get_steed) {
@@ -231,7 +232,10 @@ void UpdateStaminaData() {
     if (!steed && off_playerSteed) {
         steed = *(void**)((char*)player + off_playerSteed);
     }
-    if (!IsUnityObjectAlive(steed)) return;
+    if (!IsUnityObjectAlive(steed)) {
+        ClearStaminaScreenPos();
+        return;
+    }
 
     float curStamina = 1.0f;
     if (mi_steed_get_Stamina) {
@@ -272,29 +276,34 @@ void UpdateStaminaData() {
     }
     if (wellFed < 0.0f) wellFed = 0.0f;
 
-    // Abevol dynamic consumption scale formula:
-    // runConsumeScale = 0.08f * 3.6f / (Math.Abs(steed.runStaminaRate) * steed.runSpeed);
-    float runStaminaRate = 0.08f;
-    if (mi_steed_get_runStaminaRate) {
-        typedef float (*t_get_f)(void*, const void*);
-        runStaminaRate = ((t_get_f)MethodPtr(mi_steed_get_runStaminaRate))(steed, mi_steed_get_runStaminaRate);
-    } else if (off_steedRunStaminaRate) {
-        runStaminaRate = *(float*)((char*)steed + off_steedRunStaminaRate);
+    // Cache invariant steed consumption scale per steed pointer
+    static void* s_cachedScaleSteed = nullptr;
+    static float s_cachedRunConsumeScale = 1.0f;
+    if (steed != s_cachedScaleSteed) {
+        s_cachedScaleSteed = steed;
+        float runStaminaRate = 0.08f;
+        if (mi_steed_get_runStaminaRate) {
+            typedef float (*t_get_f)(void*, const void*);
+            runStaminaRate = ((t_get_f)MethodPtr(mi_steed_get_runStaminaRate))(steed, mi_steed_get_runStaminaRate);
+        } else if (off_steedRunStaminaRate) {
+            runStaminaRate = *(float*)((char*)steed + off_steedRunStaminaRate);
+        }
+
+        float runSpeed = 3.6f;
+        if (mi_steed_get_runSpeed) {
+            typedef float (*t_get_f)(void*, const void*);
+            runSpeed = ((t_get_f)MethodPtr(mi_steed_get_runSpeed))(steed, mi_steed_get_runSpeed);
+        } else if (off_steedRunSpeed) {
+            runSpeed = *(float*)((char*)steed + off_steedRunSpeed);
+        }
+
+        float denom = std::abs(runStaminaRate) * runSpeed;
+        float scaleVal = (denom > 0.0001f) ? (0.08f * 3.6f / denom) : 1.0f;
+        if (scaleVal < 0.25f || scaleVal > 4.0f) scaleVal = 1.0f;
+        s_cachedRunConsumeScale = scaleVal;
     }
 
-    float runSpeed = 3.6f;
-    if (mi_steed_get_runSpeed) {
-        typedef float (*t_get_f)(void*, const void*);
-        runSpeed = ((t_get_f)MethodPtr(mi_steed_get_runSpeed))(steed, mi_steed_get_runSpeed);
-    } else if (off_steedRunSpeed) {
-        runSpeed = *(float*)((char*)steed + off_steedRunSpeed);
-    }
-
-    float denom = std::abs(runStaminaRate) * runSpeed;
-    float runConsumeScale = (denom > 0.0001f) ? (0.08f * 3.6f / denom) : 1.0f;
-    if (runConsumeScale < 0.25f || runConsumeScale > 4.0f) runConsumeScale = 1.0f;
-
-    float baseWidth = 60.0f * runConsumeScale;
+    float baseWidth = 60.0f * s_cachedRunConsumeScale;
     float baseHeight = 14.0f;
 
     // Follow steed._mover.transform.position directly like Abevol
@@ -308,7 +317,10 @@ void UpdateStaminaData() {
     }
     if (mover && !IsUnityObjectAlive(mover)) mover = nullptr;
     void* targetObj = mover ? mover : steed;
-    if (!IsUnityObjectAlive(targetObj)) return;
+    if (!IsUnityObjectAlive(targetObj)) {
+        ClearStaminaScreenPos();
+        return;
+    }
 
     float scrX = 0.0f, scrY = 0.0f;
     bool hasPos = false;

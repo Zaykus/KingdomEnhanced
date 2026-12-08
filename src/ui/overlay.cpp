@@ -201,7 +201,7 @@ static void DrawMedievalGameCursor(ImDrawList* draw, ImVec2 pos) {
 
 // On-Screen Action Notifications
 static void RenderToastNotifications() {
-    if (!g_config.showNotifications) return;
+    if (!g_config.showNotifications || !HasActiveToasts()) return;
 
     std::vector<ToastNotification> toasts = GetActiveToasts();
     if (toasts.empty()) return;
@@ -637,7 +637,7 @@ static void RenderOverlayD3D12(IDXGISwapChain* sc) {
     // Hotkeys are handled cleanly in hk_WndProc.
     // If no overlay is visible, DO NOT touch D3D12 state or backbuffers!
     extern bool g_showMonitorHud;
-    bool hasToasts = !GetActiveToasts().empty();
+    bool hasToasts = HasActiveToasts();
     if (!g_menuVisible && !g_mapVisible && !g_staminaVisible && !g_showMonitorHud && !hasToasts) {
         return;
     }
@@ -972,7 +972,7 @@ static void RenderOverlayD3D11(IDXGISwapChain* sc, const char* viaTag) {
 
     // Hotkeys are handled cleanly in hk_WndProc.
     extern bool g_showMonitorHud;
-    bool hasToasts = !GetActiveToasts().empty();
+    bool hasToasts = HasActiveToasts();
     if (!g_menuVisible && !g_mapVisible && !g_staminaVisible && !g_showMonitorHud && !hasToasts) {
         return;
     }

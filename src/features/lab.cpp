@@ -422,56 +422,76 @@ static void ClearWeatherParticles(bool stopAllRainSnow) {
     void* cPS = FindClass("UnityEngine.ParticleSystemModule", "UnityEngine", "ParticleSystem");
     if (!cPS || !fn_FindAll) return;
 
-    void* tPS = il2cpp_type_get_object(il2cpp_class_get_type(cPS));
-    if (!tPS) return;
+    static void* s_tPS = nullptr;
+    static void* s_miClear = nullptr; static bool s_clearHasArg = false;
+    static void* s_miStop  = nullptr; static bool s_stopHasArg  = false;
+    static void* s_miPlay  = nullptr; static bool s_playHasArg  = false;
+    static void* s_miGetName = nullptr;
+    static bool  s_psReflInited = false;
+    if (!s_psReflInited) {
+        s_tPS = il2cpp_type_get_object(il2cpp_class_get_type(cPS));
+        s_miClear = FindMethod(cPS, "Clear", 0);
+        if (!s_miClear) { s_miClear = FindMethod(cPS, "Clear", 1); s_clearHasArg = (s_miClear != nullptr); }
+        s_miStop = FindMethod(cPS, "Stop", 0);
+        if (!s_miStop)  { s_miStop  = FindMethod(cPS, "Stop", 1);  s_stopHasArg  = (s_miStop != nullptr); }
+        s_miPlay = FindMethod(cPS, "Play", 0);
+        if (!s_miPlay)  { s_miPlay  = FindMethod(cPS, "Play", 1);  s_playHasArg  = (s_miPlay != nullptr); }
+        void* cGO = FindClass("UnityEngine.CoreModule", "UnityEngine", "GameObject");
+        s_miGetName = cGO ? FindMethod(cGO, "get_name", 0) : nullptr;
+        s_psReflInited = true;
+    }
+    if (!s_tPS) return;
 
-    void* arr = fn_FindAll(tPS, mi_FindAll);
+    auto InvokePS = [](void* mi, bool hasArg, void* ps) {
+        if (!mi || !ps) return;
+        void* exc = nullptr;
+        if (hasArg) {
+            bool withChildren = true;
+            void* args[1] = { &withChildren };
+            il2cpp_runtime_invoke(mi, ps, args, &exc);
+        } else {
+            il2cpp_runtime_invoke(mi, ps, nullptr, &exc);
+        }
+    };
+
+    void* arr = fn_FindAll(s_tPS, mi_FindAll);
     if (!arr) return;
 
     unsigned count = il2cpp_array_length(arr);
     void** items = (void**)((char*)arr + 0x20);
-
-    void* mi_Clear = FindMethod(cPS, "Clear", 0);
-    if (!mi_Clear) mi_Clear = FindMethod(cPS, "Clear", 1);
-    void* mi_Stop = FindMethod(cPS, "Stop", 0);
-    if (!mi_Stop) mi_Stop = FindMethod(cPS, "Stop", 1);
-    void* mi_Play = FindMethod(cPS, "Play", 0);
-    if (!mi_Play) mi_Play = FindMethod(cPS, "Play", 1);
-
-    void* cGO = FindClass("UnityEngine.CoreModule", "UnityEngine", "GameObject");
-    void* mi_GetName = cGO ? FindMethod(cGO, "get_name", 0) : nullptr;
+    typedef void* (*t_GetNameFn)(void*, const void*);
+    t_GetNameFn fnGetName = s_miGetName ? (t_GetNameFn)MethodPtr(s_miGetName) : nullptr;
 
     for (unsigned i = 0; i < count; i++) {
         if (!items[i] || !IsUnityObjectAlive(items[i])) continue;
         void* go = fn_get_gameObject ? fn_get_gameObject(items[i], mi_get_gameObject) : nullptr;
         if (!go || !IsUnityObjectAlive(go)) continue;
 
-        void* strName = mi_GetName ? il2cpp_runtime_invoke(mi_GetName, go, nullptr, nullptr) : nullptr;
-        if (strName) {
+        void* strName = fnGetName ? fnGetName(go, s_miGetName) : nullptr;
+        if (IsValidUserPointer(strName)) {
             const wchar_t* wstr = (const wchar_t*)((char*)strName + 0x14);
             int slen = *(int*)((char*)strName + 0x10);
-            if (slen > 0) {
-                std::string name;
-                name.reserve(slen);
-                for (int k = 0; k < slen; k++) name += (char)wstr[k];
+            if (slen > 0 && slen < 128) {
+                wchar_t wbuf[128];
+                memcpy(wbuf, wstr, slen * sizeof(wchar_t));
+                wbuf[slen] = L'\0';
 
-                bool isPrecip = (name.find("Rain") != std::string::npos ||
-                                 name.find("rain") != std::string::npos ||
-                                 name.find("Snow") != std::string::npos ||
-                                 name.find("snow") != std::string::npos ||
-                                 name.find("Sand") != std::string::npos ||
-                                 name.find("sand") != std::string::npos ||
-                                 name.find("Precip") != std::string::npos ||
-                                 name.find("Hail") != std::string::npos ||
-                                 name.find("Drop") != std::string::npos);
+                bool isPrecip = (wcsstr(wbuf, L"Rain") != nullptr ||
+                                 wcsstr(wbuf, L"rain") != nullptr ||
+                                 wcsstr(wbuf, L"Snow") != nullptr ||
+                                 wcsstr(wbuf, L"snow") != nullptr ||
+                                 wcsstr(wbuf, L"Sand") != nullptr ||
+                                 wcsstr(wbuf, L"sand") != nullptr ||
+                                 wcsstr(wbuf, L"Precip") != nullptr ||
+                                 wcsstr(wbuf, L"Hail") != nullptr ||
+                                 wcsstr(wbuf, L"Drop") != nullptr);
 
                 if (isPrecip) {
                     if (stopAllRainSnow) {
-                        if (mi_Stop) il2cpp_runtime_invoke(mi_Stop, items[i], nullptr, nullptr);
-                        if (mi_Clear) il2cpp_runtime_invoke(mi_Clear, items[i], nullptr, nullptr);
+                        InvokePS(s_miStop, s_stopHasArg, items[i]);
+                        InvokePS(s_miClear, s_clearHasArg, items[i]);
                     } else {
-                        // Resume particle emission when switching to rain or precipitation
-                        if (mi_Play) il2cpp_runtime_invoke(mi_Play, items[i], nullptr, nullptr);
+                        InvokePS(s_miPlay, s_playHasArg, items[i]);
                     }
                 }
             }
@@ -479,19 +499,36 @@ static void ClearWeatherParticles(bool stopAllRainSnow) {
     }
 
     // Also suppress/restore Pharaoh Lands SandstormController haze & particle systems
-    void* cSand = FindClass("Assembly-CSharp", "", "SandstormController");
-    if (cSand && fn_FindAll) {
-        void* tSand = il2cpp_type_get_object(il2cpp_class_get_type(cSand));
-        void* sArr = tSand ? fn_FindAll(tSand, mi_FindAll) : nullptr;
+    static void*  s_tSand = nullptr;
+    static void*  s_miSetEnabled = nullptr;
+    static void*  s_miStopCoro = nullptr;
+    static void*  s_miSetColor = nullptr;
+    static size_t s_offSandPS = 0;
+    static size_t s_offSandMat = 0;
+    static bool   s_sandInited = false;
+    if (!s_sandInited) {
+        void* cSand = FindClass("Assembly-CSharp", "", "SandstormController");
+        if (cSand) {
+            s_tSand = il2cpp_type_get_object(il2cpp_class_get_type(cSand));
+            s_offSandPS = FieldOffset(cSand, "sandStormParticleSystem");
+            s_offSandMat = FieldOffset(cSand, "materialToChange");
+        }
+        void* cBeh = FindClass("UnityEngine.CoreModule", "UnityEngine", "Behaviour");
+        void* cMono = FindClass("UnityEngine.CoreModule", "UnityEngine", "MonoBehaviour");
+        void* cMat = FindClass("UnityEngine.CoreModule", "UnityEngine", "Material");
+        s_miSetEnabled = cBeh ? FindMethod(cBeh, "set_enabled", 1) : nullptr;
+        s_miStopCoro   = cMono ? FindMethod(cMono, "StopAllCoroutines", 0) : nullptr;
+        s_miSetColor   = cMat ? FindMethod(cMat, "SetColor", 2) : nullptr;
+        s_sandInited = true;
+    }
+    if (s_tSand && fn_FindAll) {
+        void* sArr = fn_FindAll(s_tSand, mi_FindAll);
         if (sArr) {
-            void* cBeh = FindClass("UnityEngine.CoreModule", "UnityEngine", "Behaviour");
-            void* cMono = FindClass("UnityEngine.CoreModule", "UnityEngine", "MonoBehaviour");
-            void* cMat = FindClass("UnityEngine.CoreModule", "UnityEngine", "Material");
-            void* mi_SetEnabled = cBeh ? FindMethod(cBeh, "set_enabled", 1) : nullptr;
-            void* mi_StopCoro = cMono ? FindMethod(cMono, "StopAllCoroutines", 0) : nullptr;
-            void* mi_SetColor = cMat ? FindMethod(cMat, "SetColor", 2) : nullptr;
-            size_t off_sandPS = FieldOffset(cSand, "sandStormParticleSystem");
-            size_t off_sandMat = FieldOffset(cSand, "materialToChange");
+            void* mi_SetEnabled = s_miSetEnabled;
+            void* mi_StopCoro   = s_miStopCoro;
+            void* mi_SetColor   = s_miSetColor;
+            size_t off_sandPS   = s_offSandPS;
+            size_t off_sandMat  = s_offSandMat;
 
             unsigned sn = il2cpp_array_length(sArr);
             void** sItems = (void**)((char*)sArr + 0x20);
@@ -504,8 +541,8 @@ static void ClearWeatherParticles(bool stopAllRainSnow) {
                     if (off_sandPS) {
                         void* ps = *(void**)((char*)sc + off_sandPS);
                         if (ps && IsUnityObjectAlive(ps)) {
-                            if (mi_Stop)  { void* exc = nullptr; il2cpp_runtime_invoke(mi_Stop, ps, nullptr, &exc); }
-                            if (mi_Clear) { void* exc = nullptr; il2cpp_runtime_invoke(mi_Clear, ps, nullptr, &exc); }
+                            InvokePS(s_miStop, s_stopHasArg, ps);
+                            InvokePS(s_miClear, s_clearHasArg, ps);
                         }
                     }
                     if (off_sandMat && mi_SetColor) {
@@ -1857,24 +1894,27 @@ static void SeedSiegeCacheIfNeeded() {
 
 void GetActiveSiegeWeapons(std::vector<void*>& outWeapons) {
     SeedSiegeCacheIfNeeded();
-    AcquireSRWLockExclusive(&s_siegeCacheLock);
-    for (auto it = s_liveBallistas.begin(); it != s_liveBallistas.end(); ) {
-        if (!*it || !IsUnityObjectAlive(*it)) {
-            it = s_liveBallistas.erase(it);
-            continue;
-        }
-        outWeapons.push_back(*it);
-        ++it;
+    std::vector<void*> snapB, snapC;
+    AcquireSRWLockShared(&s_siegeCacheLock);
+    snapB.assign(s_liveBallistas.begin(), s_liveBallistas.end());
+    snapC.assign(s_liveCatapults.begin(), s_liveCatapults.end());
+    ReleaseSRWLockShared(&s_siegeCacheLock);
+
+    std::vector<void*> deadB, deadC;
+    for (void* b : snapB) {
+        if (!b || !IsUnityObjectAlive(b)) deadB.push_back(b);
+        else outWeapons.push_back(b);
     }
-    for (auto it = s_liveCatapults.begin(); it != s_liveCatapults.end(); ) {
-        if (!*it || !IsUnityObjectAlive(*it)) {
-            it = s_liveCatapults.erase(it);
-            continue;
-        }
-        outWeapons.push_back(*it);
-        ++it;
+    for (void* c : snapC) {
+        if (!c || !IsUnityObjectAlive(c)) deadC.push_back(c);
+        else outWeapons.push_back(c);
     }
-    ReleaseSRWLockExclusive(&s_siegeCacheLock);
+    if (!deadB.empty() || !deadC.empty()) {
+        AcquireSRWLockExclusive(&s_siegeCacheLock);
+        for (void* b : deadB) s_liveBallistas.erase(b);
+        for (void* c : deadC) s_liveCatapults.erase(c);
+        ReleaseSRWLockExclusive(&s_siegeCacheLock);
+    }
 }
 
 // File-scope transition-resettable caches for siege & camp rate updates
@@ -1957,7 +1997,10 @@ static std::unordered_map<void*, int> s_chargeDmgBaselines;
 static bool  s_chargeDmgBuffed = false;
 static DWORD s_lastChargeDmgTick = 0;
 
+static std::unordered_map<void*, uint8_t> s_dmgKindCache; // 1=Wall, 2=Enemy, 3=Friendly, 4=Neutral
+
 void ResetLabTransitionCaches() {
+    s_dmgKindCache.clear();
     s_knightBaselines.clear();
     s_knightsBuffed = false;
     s_lastKnightTick = 0;
@@ -2308,7 +2351,7 @@ void UpdateEliteKnights() {
                            (targetArchers != s_lastKnightArchers) ||
                            (targetCoins   != s_lastKnightCoins) ||
                            (targetHp      != s_lastKnightHp);
-    if (!settingsChanged && (now - s_lastKnightTick < 3000)) return;
+    if (!settingsChanged && (now - s_lastKnightTick < 8000)) return;
     s_lastKnightTick = now;
 
     EnsureAttached();
@@ -2441,11 +2484,14 @@ void UpdateLabUnitAndWorldBuffs() {
     if (!fn_FindAll || !mi_FindAll) return;
 
     DWORD now = GetTickCount();
+    // Stagger periodic maintenance scans so at most 1 FindAll runs per tick (toggle flips still apply immediately!)
+    static int s_labBuffCursor = 0;
+    int activeSlot = (s_labBuffCursor++) % 6;
 
     // 1. Farm Output Boost (Farmland: 0.5x growth points, 2x coin yield)
     if (g_config.farmOutputBoost || s_farmBuffed) {
         bool changed = (g_config.farmOutputBoost != s_farmBuffed);
-        if (changed || (now - s_lastFarmTick >= 3000)) {
+        if (changed || (activeSlot == 0 && (now - s_lastFarmTick >= 10000))) {
             s_lastFarmTick = now;
             EnsureAttached();
             static void*  s_typeFarmland = nullptr;
@@ -2499,7 +2545,7 @@ void UpdateLabUnitAndWorldBuffs() {
     // 2. Animal Spawn Boost (PopulationController: 2.5x density, 0.35x interval)
     if (g_config.animalSpawnBoost || s_animalBuffed) {
         bool changed = (g_config.animalSpawnBoost != s_animalBuffed);
-        if (changed || (now - s_lastAnimalTick >= 3000)) {
+        if (changed || (activeSlot == 1 && (now - s_lastAnimalTick >= 10000))) {
             s_lastAnimalTick = now;
             EnsureAttached();
             static void*  s_typePop = nullptr;
@@ -2564,7 +2610,7 @@ void UpdateLabUnitAndWorldBuffs() {
     // 3. Berserker Rage (Norse Lands Berserker: 1.5x run speed, 2x damage, 0.5x cooldowns)
     if (g_config.berserkerRage || s_berserkerBuffed) {
         bool changed = (g_config.berserkerRage != s_berserkerBuffed);
-        if (changed || (now - s_lastBerserkerTick >= 3000)) {
+        if (changed || (activeSlot == 2 && (now - s_lastBerserkerTick >= 10000))) {
             s_lastBerserkerTick = now;
             EnsureAttached();
             static void*  s_typeBerserker = nullptr;
@@ -2629,7 +2675,7 @@ void UpdateLabUnitAndWorldBuffs() {
     // 4. Ninja Speed Boost (Shogun Ninja: 0.5x strike cd, 0.4x star reload, +2 stars, 2x damage)
     if (g_config.ninjaSpeedBoost || s_ninjaBuffed) {
         bool changed = (g_config.ninjaSpeedBoost != s_ninjaBuffed);
-        if (changed || (now - s_lastNinjaTick >= 3000)) {
+        if (changed || (activeSlot == 3 && (now - s_lastNinjaTick >= 10000))) {
             s_lastNinjaTick = now;
             EnsureAttached();
             static void*  s_typeNinja = nullptr;
@@ -2686,7 +2732,7 @@ void UpdateLabUnitAndWorldBuffs() {
     // 5. Rapid Citizen Housing (CitizenHousePayable: 0.25x peasant spawn cooldown)
     if (g_config.rapidCitizenHousing || s_citizenHouseBuffed) {
         bool changed = (g_config.rapidCitizenHousing != s_citizenHouseBuffed);
-        if (changed || (now - s_lastCitizenHouseTick >= 3000)) {
+        if (changed || (activeSlot == 4 && (now - s_lastCitizenHouseTick >= 10000))) {
             s_lastCitizenHouseTick = now;
             EnsureAttached();
             static void*  s_typeHouse = nullptr;
@@ -2730,7 +2776,7 @@ void UpdateLabUnitAndWorldBuffs() {
     // 6. Charge Damage Boost (PlayerSteed PushablePusher: 3x charge damage)
     if (g_config.chargeDmgBoost || s_chargeDmgBuffed) {
         bool changed = (g_config.chargeDmgBoost != s_chargeDmgBuffed);
-        if (changed || (now - s_lastChargeDmgTick >= 3000)) {
+        if (changed || (activeSlot == 5 && (now - s_lastChargeDmgTick >= 10000))) {
             s_lastChargeDmgTick = now;
             EnsureAttached();
             static void*  s_typePusher = nullptr;
@@ -3008,46 +3054,51 @@ static bool s_armyTypesInited = false;
 typedef void (*t_DmgReceiveDamage)(void*, int, void*, int, const void*);
 static t_DmgReceiveDamage o_DmgReceiveDamage = nullptr;
 static void hk_DmgReceiveDamage(void* thisPtr, int damage, void* damager, int damageSource, const void* mi) {
-    if (thisPtr && (g_config.indestructibleWalls || g_config.invincibleArmy)) {
-        if (fn_get_gameObject && fn_GetComponent) {
+    if (!g_isExiting && g_isGamePlaying && thisPtr && (g_config.indestructibleWalls || g_config.invincibleArmy)) {
+        uint8_t kind = 0;
+        auto it = s_dmgKindCache.find(thisPtr);
+        if (it != s_dmgKindCache.end()) {
+            kind = it->second;
+        } else if (fn_get_gameObject && fn_GetComponent) {
             void* go = fn_get_gameObject(thisPtr, mi_get_gameObject);
-            if (go) {
-                if (g_config.indestructibleWalls && g_typeWall && fn_GetComponent(go, g_typeWall, mi_GetComponent)) {
-                    return; // Wall is immune to damage
+            if (IsUnityObjectAlive(go)) {
+                if (!s_armyTypesInited) {
+                    void* cEnemy = FindClass("Assembly-CSharp", "", "Enemy");
+                    if (cEnemy) g_typeEnemyLab = il2cpp_type_get_object(il2cpp_class_get_type(cEnemy));
+                    void* cArcher = FindClass("Assembly-CSharp", "", "Archer");
+                    if (cArcher) g_typeArcherLab = il2cpp_type_get_object(il2cpp_class_get_type(cArcher));
+                    void* cWorker = FindClass("Assembly-CSharp", "", "Worker");
+                    if (cWorker) g_typeWorkerLab = il2cpp_type_get_object(il2cpp_class_get_type(cWorker));
+                    void* cKnight = FindClass("Assembly-CSharp", "", "Knight");
+                    if (cKnight) g_typeKnightLab = il2cpp_type_get_object(il2cpp_class_get_type(cKnight));
+                    void* cPikeman = FindClass("Assembly-CSharp", "", "Pikeman");
+                    if (cPikeman) g_typePikemanLab = il2cpp_type_get_object(il2cpp_class_get_type(cPikeman));
+                    void* cFarmer = FindClass("Assembly-CSharp", "", "Farmer");
+                    if (cFarmer) g_typeFarmerLab = il2cpp_type_get_object(il2cpp_class_get_type(cFarmer));
+                    void* cChar = FindClass("Assembly-CSharp", "", "Character");
+                    if (cChar) g_typeCharacterLab = il2cpp_type_get_object(il2cpp_class_get_type(cChar));
+                    s_armyTypesInited = true;
                 }
-                if (g_config.invincibleArmy) {
-                    if (!s_armyTypesInited) {
-                        void* cEnemy = FindClass("Assembly-CSharp", "", "Enemy");
-                        if (cEnemy) g_typeEnemyLab = il2cpp_type_get_object(il2cpp_class_get_type(cEnemy));
-                        void* cArcher = FindClass("Assembly-CSharp", "", "Archer");
-                        if (cArcher) g_typeArcherLab = il2cpp_type_get_object(il2cpp_class_get_type(cArcher));
-                        void* cWorker = FindClass("Assembly-CSharp", "", "Worker");
-                        if (cWorker) g_typeWorkerLab = il2cpp_type_get_object(il2cpp_class_get_type(cWorker));
-                        void* cKnight = FindClass("Assembly-CSharp", "", "Knight");
-                        if (cKnight) g_typeKnightLab = il2cpp_type_get_object(il2cpp_class_get_type(cKnight));
-                        void* cPikeman = FindClass("Assembly-CSharp", "", "Pikeman");
-                        if (cPikeman) g_typePikemanLab = il2cpp_type_get_object(il2cpp_class_get_type(cPikeman));
-                        void* cFarmer = FindClass("Assembly-CSharp", "", "Farmer");
-                        if (cFarmer) g_typeFarmerLab = il2cpp_type_get_object(il2cpp_class_get_type(cFarmer));
-                        void* cChar = FindClass("Assembly-CSharp", "", "Character");
-                        if (cChar) g_typeCharacterLab = il2cpp_type_get_object(il2cpp_class_get_type(cChar));
-                        s_armyTypesInited = true;
-                    }
-                    bool isEnemy = (g_typeEnemyLab && fn_GetComponent(go, g_typeEnemyLab, mi_GetComponent) != nullptr);
-                    if (!isEnemy) {
-                        bool isFriendly = (g_typeCharacterLab && fn_GetComponent(go, g_typeCharacterLab, mi_GetComponent)) ||
-                                          (g_typeArcherLab && fn_GetComponent(go, g_typeArcherLab, mi_GetComponent)) ||
-                                          (g_typeWorkerLab && fn_GetComponent(go, g_typeWorkerLab, mi_GetComponent)) ||
-                                          (g_typeKnightLab && fn_GetComponent(go, g_typeKnightLab, mi_GetComponent)) ||
-                                          (g_typePikemanLab && fn_GetComponent(go, g_typePikemanLab, mi_GetComponent)) ||
-                                          (g_typeFarmerLab && fn_GetComponent(go, g_typeFarmerLab, mi_GetComponent));
-                        if (isFriendly) {
-                            return; // Invincible Army: Friendly unit takes 0 damage!
-                        }
-                    }
+                if (g_typeWall && fn_GetComponent(go, g_typeWall, mi_GetComponent)) {
+                    kind = 1;
+                } else if (g_typeEnemyLab && fn_GetComponent(go, g_typeEnemyLab, mi_GetComponent)) {
+                    kind = 2;
+                } else if ((g_typeCharacterLab && fn_GetComponent(go, g_typeCharacterLab, mi_GetComponent)) ||
+                           (g_typeArcherLab    && fn_GetComponent(go, g_typeArcherLab, mi_GetComponent)) ||
+                           (g_typeWorkerLab    && fn_GetComponent(go, g_typeWorkerLab, mi_GetComponent)) ||
+                           (g_typeKnightLab    && fn_GetComponent(go, g_typeKnightLab, mi_GetComponent)) ||
+                           (g_typePikemanLab   && fn_GetComponent(go, g_typePikemanLab, mi_GetComponent)) ||
+                           (g_typeFarmerLab    && fn_GetComponent(go, g_typeFarmerLab, mi_GetComponent))) {
+                    kind = 3;
+                } else {
+                    kind = 4;
                 }
+                if (s_dmgKindCache.size() > 512) s_dmgKindCache.clear();
+                s_dmgKindCache[thisPtr] = kind;
             }
         }
+        if (kind == 1 && g_config.indestructibleWalls) return;
+        if (kind == 3 && g_config.invincibleArmy) return;
     }
     if (o_DmgReceiveDamage) o_DmgReceiveDamage(thisPtr, damage, damager, damageSource, mi);
 }
@@ -3055,7 +3106,7 @@ static void hk_DmgReceiveDamage(void* thisPtr, int damage, void* damager, int da
 typedef void (*t_CharHandleDamage)(void*, int, void*, int, const void*);
 static t_CharHandleDamage o_CharHandleDamage = nullptr;
 static void hk_CharHandleDamage(void* thisPtr, int damageMult, void* damager, int dmgSrc, const void* mi) {
-    if (g_config.invincibleArmy) {
+    if (!g_isExiting && g_config.invincibleArmy) {
         return; // Friendly army citizens take 0 damage and never drop tools or coins
     }
     if (o_CharHandleDamage) o_CharHandleDamage(thisPtr, damageMult, damager, dmgSrc, mi);

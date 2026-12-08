@@ -13,7 +13,7 @@
 #include <functional>
 #include <unordered_set>
 
-extern int GetActiveTab();
+#include "menu.h"
 extern bool g_menuVisible;
 
 namespace {
@@ -466,11 +466,9 @@ static std::vector<int> BuildActivePlaylistIndices() {
 static bool IsGameAudioPaused() {
     if (!IsGamePlaying()) return true;
     if (s_mi_AL_GetPause) {
-        void* exc = nullptr;
-        void* res = il2cpp_runtime_invoke(s_mi_AL_GetPause, nullptr, nullptr, &exc);
-        if (!exc && res && il2cpp_object_unbox) {
-            if (*(bool*)il2cpp_object_unbox(res)) return true;
-        }
+        typedef bool (*t_GetPause)(const void*);
+        void* fn = MethodPtr(s_mi_AL_GetPause);
+        if (fn && ((t_GetPause)fn)(s_mi_AL_GetPause)) return true;
     }
     return false;
 }
@@ -589,7 +587,7 @@ void UpdateMusicPlayer() {
 
     bool ranActions = DrainMusicActions();
     DWORD now = GetTickCount();
-    DWORD interval = (g_menuVisible && GetActiveTab() == 6) ? 140 : 350;
+    DWORD interval = (g_menuVisible && GetActiveTab() == TAB_IDX_MUSIC) ? 140 : 350;
     if (!ranActions && now - s_lastTickMs < interval) return;
     s_lastTickMs = now;
 
@@ -750,19 +748,32 @@ void UpdateMusicPlayer() {
     snap.musicVolume = std::max(0.0f, std::min(1.0f, std::isnan(mVol) ? 0.5f : mVol));
     snap.sfxVolume   = std::max(0.0f, std::min(1.0f, std::isnan(sVol) ? 1.0f : sVol));
 
-    snap.tracks.reserve(s_library.size());
-    for (int i = 0; i < (int)s_library.size(); i++) {
-        MusicTrackInfo ti;
-        ti.index = i;
-        ti.rawName = s_library[i].rawName;
-        ti.displayName = s_library[i].displayName;
-        ti.category = s_library[i].category;
-        ti.durationSec = s_library[i].durationSec;
-        ti.isFavorite = IsTrackFavoriteLocked(s_library[i].rawName);
-        snap.tracks.push_back(std::move(ti));
+    bool rebuildTracks = (g_menuVisible && GetActiveTab() == TAB_IDX_MUSIC) || ranActions;
+    if (!rebuildTracks) {
+        AcquireSRWLockShared(&s_musicLock);
+        rebuildTracks = (s_snapshot.tracks.size() != s_library.size());
+        ReleaseSRWLockShared(&s_musicLock);
     }
 
-    PublishSnapshot(snap);
+    if (rebuildTracks) {
+        snap.tracks.reserve(s_library.size());
+        for (int i = 0; i < (int)s_library.size(); i++) {
+            MusicTrackInfo ti;
+            ti.index = i;
+            ti.rawName = s_library[i].rawName;
+            ti.displayName = s_library[i].displayName;
+            ti.category = s_library[i].category;
+            ti.durationSec = s_library[i].durationSec;
+            ti.isFavorite = IsTrackFavoriteLocked(s_library[i].rawName);
+            snap.tracks.push_back(std::move(ti));
+        }
+        PublishSnapshot(snap);
+    } else {
+        AcquireSRWLockExclusive(&s_musicLock);
+        snap.tracks = std::move(s_snapshot.tracks);
+        s_snapshot = std::move(snap);
+        ReleaseSRWLockExclusive(&s_musicLock);
+    }
 }
 
 MusicSnapshot GetMusicSnapshot() {

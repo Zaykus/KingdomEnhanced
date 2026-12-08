@@ -1,3 +1,4 @@
+#include "menu.h"
 #include "monitor_reader.h"
 #include "monitor_catalog.h"
 #include "il2cpp.h"
@@ -473,7 +474,8 @@ void InitMonitorReader() {
         if (g_mi_GetName) g_fn_GetName = (t_GetName)MethodPtr(g_mi_GetName);
     }
 
-    // Install event-driven UnitCacheManager hooks for Peasant & Ninja lifecycle
+    // Install event-driven UnitCacheManager & building hooks in one MinHook batch (1 thread suspend instead of 9!)
+    BeginHookBatch();
     void* cPeasant = FindClass("Assembly-CSharp", "", "Peasant");
     if (cPeasant) {
         HookMethod(cPeasant, "OnEnable", 0, (void*)hk_PeasantOnEnable, (void**)&o_PeasantOnEnable);
@@ -499,6 +501,7 @@ void InitMonitorReader() {
     if (cBC) {
         HookMethod(cBC, "SpawnCitizenHouse", 0, (void*)hk_BCSpawnHouse, (void**)&o_BCSpawnHouse);
     }
+    EndHookBatch();
 
     s_readerInited.store(true, std::memory_order_release);
     ReleaseSRWLockExclusive(&s_readerInitLock);
@@ -823,8 +826,7 @@ void UpdateMonitorData() {
     if (!player) return;
 
     extern bool g_mapVisible, g_menuVisible;
-    extern int GetActiveTab();
-    bool uiWantsMapOrRadar = (g_mapVisible || (g_menuVisible && GetActiveTab() == 5));
+    bool uiWantsMapOrRadar = (g_mapVisible || (g_menuVisible && GetActiveTab() == TAB_IDX_MONITOR));
 
     MonitorSnapshot snap;
     snap.playing = true;
@@ -1230,29 +1232,39 @@ void UpdateMonitorData() {
     // Only scan POIs if the user actually wants the Map or Radar view (and g_config.enableMinimap is on when map is visible)
     static void* s_lastPoiSteed = nullptr;
     static DWORD s_lastForcedPoiTick = 0;
-    bool wantsMinimapPois = (g_mapVisible && g_config.enableMinimap) || (g_menuVisible && GetActiveTab() == 5);
+    bool wantsMinimapPois = (g_mapVisible && g_config.enableMinimap) || (g_menuVisible && GetActiveTab() == TAB_IDX_MONITOR);
     bool shouldScanPois = false;
+    static std::unordered_set<void*> s_seededPoiTypes;
+    static DWORD s_islandLoadGraceUntil = 0;
     bool forceDynamicRescan = false;
     if (wantsMinimapPois) {
         if (s_lastPoiTick == 0 || snap.island != cachedIsland) {
-            shouldScanPois = true;
-            forceDynamicRescan = true;
-            s_staticPoisCachedForIsland = false;
-            s_cachedDynamicEntities.clear();
+            if (s_islandLoadGraceUntil == 0 || snap.island != cachedIsland) {
+                s_islandLoadGraceUntil = now + 500; // Let Unity finish its own world-load fade-in smoothly first
+                s_staticPoisCachedForIsland = false;
+                s_cachedDynamicEntities.clear();
+                s_seededPoiTypes.clear();
+                cachedIsland = snap.island;
+            }
+            if (now >= s_islandLoadGraceUntil) {
+                shouldScanPois = true;
+                forceDynamicRescan = true;
+            }
         } else if (InterlockedCompareExchange(&s_forcePoiRescan, 0, 1) == 1) {
             if (now - s_lastForcedPoiTick >= 350) {
                 s_lastForcedPoiTick = now;
                 shouldScanPois = true;
                 forceDynamicRescan = true;
+                s_seededPoiTypes.clear();
             } else {
                 // Keep dirty flag armed until cooldown expires
                 InterlockedExchange(&s_forcePoiRescan, 1);
             }
         } else if (InterlockedCompareExchange(&s_softPoiRefresh, 0, 1) == 1) {
-            if (now - s_lastForcedPoiTick >= 350) {
+            if (now - s_lastForcedPoiTick >= 200) {
                 s_lastForcedPoiTick = now;
                 shouldScanPois = true;
-                // O(1) refresh from Kingdom._walls/_farmHouses/_spawnedSteeds/s_pendingFarmlands (zero FindObjectsOfType!)
+                // O(1) refresh + budgeted 2-per-tick incremental seeding (zero burst freeze!)
             } else {
                 InterlockedExchange(&s_softPoiRefresh, 1);
             }
@@ -1261,7 +1273,8 @@ void UpdateMonitorData() {
             forceDynamicRescan = true;
             s_staticPoisCachedForIsland = false;
             s_cachedDynamicEntities.clear();
-        } else if (steed != s_lastPoiSteed || (now - s_lastPoiTick >= 5000)) {
+            s_seededPoiTypes.clear();
+        } else if (steed != s_lastPoiSteed || (now - s_lastPoiTick >= 20000)) {
             shouldScanPois = true;
         }
     }
@@ -1270,6 +1283,8 @@ void UpdateMonitorData() {
         s_lastPoiTick = now;
         s_lastPoiSteed = steed;
         snap.points = PointList();
+        int findAllBudget = 2; // Cap full-heap FindObjectsOfType calls to at most 2 per 250ms tick!
+        bool morePoiTypesPending = false;
         float minX = playerPos.x - 150.0f;
         float maxX = playerPos.x + 150.0f;
 
@@ -1339,7 +1354,6 @@ void UpdateMonitorData() {
         auto ScanEntityList = [&](void* typeObj, MonitorPointCategory cat, const char* defaultKey, const char* defName, const char* defNameZh, const char* defNameKo, PointList& outList, bool isDynamicType = false) {
             if (!typeObj) return;
 
-            bool firstTimeType = (s_cachedDynamicEntities.find(typeObj) == s_cachedDynamicEntities.end());
             std::vector<void*>& cachedVec = s_cachedDynamicEntities[typeObj];
             if (!cachedVec.empty()) {
                 cachedVec.erase(std::remove_if(cachedVec.begin(), cachedVec.end(), [](void* o) {
@@ -1350,10 +1364,12 @@ void UpdateMonitorData() {
                 ((typeObj == g_typeCastle && s_off_kCastle) ||
                  (typeObj == g_typeFarmhouse && s_off_kFarmHouses) ||
                  (typeObj == g_typeSteed && s_off_kSpawnedSteeds));
-            bool needFindAll = (cachedVec.empty() && (!s_staticPoisCachedForIsland || firstTimeType) && !hasKingdomFastPath) ||
-                               (forceDynamicRescan && isDynamicType && !hasKingdomFastPath);
+            bool alreadySeeded = (s_seededPoiTypes.find(typeObj) != s_seededPoiTypes.end());
+            bool needFindAll = !hasKingdomFastPath && (!alreadySeeded || (forceDynamicRescan && isDynamicType));
             if (needFindAll) {
-                if (fn_FindAll) {
+                if (findAllBudget > 0 && fn_FindAll) {
+                    findAllBudget--;
+                    s_seededPoiTypes.insert(typeObj);
                     void* arr = fn_FindAll(typeObj, mi_FindAll);
                     if (arr) {
                         unsigned n = il2cpp_array_length(arr);
@@ -1366,6 +1382,8 @@ void UpdateMonitorData() {
                             }
                         }
                     }
+                } else if (fn_FindAll) {
+                    morePoiTypesPending = true;
                 }
             }
 
@@ -1715,18 +1733,24 @@ void UpdateMonitorData() {
                     return !o || !IsUnityObjectAlive(o);
                 }), cachedWalls.end());
             }
-            if (((cachedWalls.empty() && !s_staticPoisCachedForIsland) || forceDynamicRescan) && fn_FindAll) {
-                void* arr = fn_FindAll(g_typeWall, mi_FindAll);
-                if (arr) {
-                    unsigned n = il2cpp_array_length(arr);
-                    void** items = (void**)((char*)arr + 0x20);
-                    cachedWalls.reserve(n);
-                    for (unsigned i = 0; i < n; i++) {
-                        if (items[i] && IsUnityObjectAlive(items[i]) &&
-                            std::find(cachedWalls.begin(), cachedWalls.end(), items[i]) == cachedWalls.end()) {
-                            cachedWalls.push_back(items[i]);
+            bool hasWallFastPath = (kingdom != nullptr && s_off_kWalls != 0);
+            if (!hasWallFastPath && ((cachedWalls.empty() && !s_staticPoisCachedForIsland) || forceDynamicRescan) && fn_FindAll) {
+                if (findAllBudget > 0) {
+                    findAllBudget--;
+                    void* arr = fn_FindAll(g_typeWall, mi_FindAll);
+                    if (arr) {
+                        unsigned n = il2cpp_array_length(arr);
+                        void** items = (void**)((char*)arr + 0x20);
+                        cachedWalls.reserve(n);
+                        for (unsigned i = 0; i < n; i++) {
+                            if (items[i] && IsUnityObjectAlive(items[i]) &&
+                                std::find(cachedWalls.begin(), cachedWalls.end(), items[i]) == cachedWalls.end()) {
+                                cachedWalls.push_back(items[i]);
+                            }
                         }
                     }
+                } else {
+                    morePoiTypesPending = true;
                 }
             }
             if (kingdom && s_off_kWalls) {
@@ -1782,27 +1806,37 @@ void UpdateMonitorData() {
             }
         }
 
-        // 1. Static Island Landmarks: Scan ONCE per island load (shrines, cabins, quarries, mines)
-        if (!s_staticPoisCachedForIsland || s_staticIslandPois.empty()) {
-            s_staticIslandPois.clear();
-            ScanEntityList(g_typeStatue,          MonitorPointCategory::Special,  "statuearcher", "Shrine Statue", "神像", "석상 신단", s_staticIslandPois);
-            ScanEntityList(g_typeMtOlympusStatue, MonitorPointCategory::Special,  "statuearcher", "Olympus Shrine", "奥林匹斯神像", "올림푸스 신단", s_staticIslandPois);
-            ScanEntityList(g_typeTimedStatue,     MonitorPointCategory::Special,  "statuearcher", "Timed Shrine", "限时神像", "시간 한정 신단", s_staticIslandPois);
-            ScanEntityList(g_typeTimeStatue,      MonitorPointCategory::Special,  "statuearcher", "Time Shrine", "时间神像", "시간의 신단", s_staticIslandPois);
-            ScanEntityList(g_typeCrownStatue,     MonitorPointCategory::Special,  "statuearcher", "Crown Shrine", "王冠神像", "왕관 신단", s_staticIslandPois);
-            ScanEntityList(g_typeRulerStatue,     MonitorPointCategory::Special,  "statuearcher", "Ruler Shrine", "君主神像", "군주 신단", s_staticIslandPois);
-            ScanEntityList(g_typeThorStatue,      MonitorPointCategory::Special,  "statuearcher", "Thor Puzzle Shrine", "索尔谜题神像", "토르 수수께끼 신단", s_staticIslandPois);
-            ScanEntityList(g_typeMasonShrine,     MonitorPointCategory::Special,  "quarry",       "Mason Shrine", "石匠神像", "석공 신단", s_staticIslandPois);
-            ScanEntityList(g_typeEraUpgrade,      MonitorPointCategory::Special,  "quarry",       "Tech Shrine", "科技设施/石矿/铁矿", "기술 업그레이드 신단", s_staticIslandPois);
-            ScanEntityList(g_typeMine,            MonitorPointCategory::Special,  "mine",         "Iron Shrine", "铁矿设施", "철기 신단", s_staticIslandPois);
-            ScanEntityList(g_typeQuarry,          MonitorPointCategory::Special,  "quarry",       "Stone Shrine", "石矿设施", "석재 신단", s_staticIslandPois);
-            ScanEntityList(g_typeCabin,           MonitorPointCategory::Special,  "cabin",        "Hermit Cabin", "隐士小屋", "은둔자의 오두막", s_staticIslandPois);
-            s_staticMinX = minX;
-            s_staticMaxX = maxX;
-            s_staticPoisCachedForIsland = true;
+        // 1. Static Island Landmarks: Budgeted (uses same 2-FindAll-per-tick cap, zero load stutter!)
+        if (!s_staticPoisCachedForIsland) {
+            if (findAllBudget > 0) {
+                s_staticIslandPois.clear();
+                ScanEntityList(g_typeStatue,          MonitorPointCategory::Special,  "statuearcher", "Shrine Statue", "神像", "석상 신단", s_staticIslandPois);
+                ScanEntityList(g_typeMtOlympusStatue, MonitorPointCategory::Special,  "statuearcher", "Olympus Shrine", "奥林匹斯神像", "올림푸스 신단", s_staticIslandPois);
+                ScanEntityList(g_typeTimedStatue,     MonitorPointCategory::Special,  "statuearcher", "Timed Shrine", "限时神像", "시간 한정 신단", s_staticIslandPois);
+                ScanEntityList(g_typeTimeStatue,      MonitorPointCategory::Special,  "statuearcher", "Time Shrine", "时间神像", "시간의 신단", s_staticIslandPois);
+                ScanEntityList(g_typeCrownStatue,     MonitorPointCategory::Special,  "statuearcher", "Crown Shrine", "王冠神像", "왕관 신단", s_staticIslandPois);
+                ScanEntityList(g_typeRulerStatue,     MonitorPointCategory::Special,  "statuearcher", "Ruler Shrine", "君主神像", "군주 신단", s_staticIslandPois);
+                ScanEntityList(g_typeThorStatue,      MonitorPointCategory::Special,  "statuearcher", "Thor Puzzle Shrine", "索尔谜题神像", "토르 수수께끼 신단", s_staticIslandPois);
+                ScanEntityList(g_typeMasonShrine,     MonitorPointCategory::Special,  "quarry",       "Mason Shrine", "石匠神像", "석공 신단", s_staticIslandPois);
+                ScanEntityList(g_typeEraUpgrade,      MonitorPointCategory::Special,  "quarry",       "Tech Shrine", "科技设施/石矿/铁矿", "기술 업그레이드 신단", s_staticIslandPois);
+                ScanEntityList(g_typeMine,            MonitorPointCategory::Special,  "mine",         "Iron Shrine", "铁矿设施", "철기 신단", s_staticIslandPois);
+                ScanEntityList(g_typeQuarry,          MonitorPointCategory::Special,  "quarry",       "Stone Shrine", "石矿设施", "석재 신단", s_staticIslandPois);
+                ScanEntityList(g_typeCabin,           MonitorPointCategory::Special,  "cabin",        "Hermit Cabin", "隐士小屋", "은둔자의 오두막", s_staticIslandPois);
+                if (!morePoiTypesPending) {
+                    s_staticMinX = minX;
+                    s_staticMaxX = maxX;
+                    s_staticPoisCachedForIsland = true;
+                }
+            } else {
+                morePoiTypesPending = true;
+            }
         } else {
             minX = std::min(minX, s_staticMinX);
             maxX = std::max(maxX, s_staticMaxX);
+        }
+
+        if (morePoiTypesPending) {
+            InterlockedExchange(&s_softPoiRefresh, 1);
         }
 
         // Append cached static island POIs
@@ -1944,13 +1978,16 @@ void UpdateMonitorData() {
                 }
             };
 
+            bool didEnemyScan = false;
             if (em) {
                 CollectFromHashSet(s_off_emEnemies);
                 CollectFromHashSet(s_off_emIndepEnemies);
+                didEnemyScan = true;
             } else if (g_typeEnemy && fn_FindAll) {
                 static DWORD s_lastFallbackEnemyScan = 0;
                 if (now - s_lastFallbackEnemyScan >= 5000) {
                     s_lastFallbackEnemyScan = now;
+                    didEnemyScan = true;
                     void* arr = fn_FindAll(g_typeEnemy, mi_FindAll);
                     if (arr) {
                         unsigned n = il2cpp_array_length(arr);
@@ -1966,25 +2003,27 @@ void UpdateMonitorData() {
                 }
             }
 
-            std::sort(enemyPositions.begin(), enemyPositions.end());
-            std::vector<EnemyCluster> clusters;
-            for (float ex : enemyPositions) {
-                if (clusters.empty() || std::abs(ex - clusters.back().x) > 12.0f) {
-                    EnemyCluster c;
-                    c.x = ex;
-                    c.distance = std::abs(ex - playerPos.x);
-                    c.direction = (ex > playerPos.x) ? -1 : 1;
-                    c.totalCount = 1;
-                    c.greedlings = 1;
-                    clusters.push_back(c);
-                } else {
-                    clusters.back().totalCount++;
-                    clusters.back().greedlings++;
-                    clusters.back().x = (clusters.back().x + ex) * 0.5f;
-                    clusters.back().distance = std::abs(clusters.back().x - playerPos.x);
+            if (didEnemyScan) {
+                std::sort(enemyPositions.begin(), enemyPositions.end());
+                std::vector<EnemyCluster> clusters;
+                for (float ex : enemyPositions) {
+                    if (clusters.empty() || std::abs(ex - clusters.back().x) > 12.0f) {
+                        EnemyCluster c;
+                        c.x = ex;
+                        c.distance = std::abs(ex - playerPos.x);
+                        c.direction = (ex > playerPos.x) ? -1 : 1;
+                        c.totalCount = 1;
+                        c.greedlings = 1;
+                        clusters.push_back(c);
+                    } else {
+                        clusters.back().totalCount++;
+                        clusters.back().greedlings++;
+                        clusters.back().x = (clusters.back().x + ex) * 0.5f;
+                        clusters.back().distance = std::abs(clusters.back().x - playerPos.x);
+                    }
                 }
+                s_cachedEnemyClusters = std::move(clusters);
             }
-            s_cachedEnemyClusters = clusters;
         }
         snap.enemyClusters = s_cachedEnemyClusters;
     }

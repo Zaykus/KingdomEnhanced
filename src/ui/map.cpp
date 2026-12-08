@@ -49,14 +49,20 @@ struct MapLabelPlacement {
     float width;
 };
 
-// 4-row layout algorithm matching original mod
+// 4-row layout algorithm matching original mod (O(N log N), pre-allocated per-row sorted intervals)
 static std::vector<MapLabelPlacement> ArrangeMapLabels(const std::vector<MapLabelRequest>& requests, float width, int rows = 4) {
     std::vector<MapLabelPlacement> result;
+    result.reserve(requests.size());
     std::vector<MapLabelRequest> sorted = requests;
     std::sort(sorted.begin(), sorted.end(), [](const MapLabelRequest& a, const MapLabelRequest& b) {
         if (a.priority != b.priority) return a.priority > b.priority;
         return a.anchor < b.anchor;
     });
+
+    if (rows < 1) rows = 1;
+    if (rows > 8) rows = 8;
+    std::vector<std::pair<float, float>> rowOccupied[8];
+    for (int r = 0; r < rows; ++r) rowOccupied[r].reserve(16);
 
     for (const auto& req : sorted) {
         if (req.width > width) continue;
@@ -64,25 +70,21 @@ static std::vector<MapLabelPlacement> ArrangeMapLabels(const std::vector<MapLabe
 
         for (int row = 0; row < rows; row++) {
             float curLeft = ideal;
-            std::vector<MapLabelPlacement> inRow;
-            for (const auto& p : result) {
-                if (p.row == row) inRow.push_back(p);
-            }
-            std::sort(inRow.begin(), inRow.end(), [](const MapLabelPlacement& a, const MapLabelPlacement& b) {
-                return a.curLeft < b.curLeft;
-            });
-
-            for (const auto& p : inRow) {
-                if (curLeft + req.width + 6.0f <= p.curLeft) {
+            auto& occ = rowOccupied[row];
+            for (const auto& iv : occ) {
+                if (curLeft + req.width + 6.0f <= iv.first) {
                     break;
                 }
-                if (curLeft < p.curLeft + p.width + 6.0f) {
-                    curLeft = p.curLeft + p.width + 6.0f;
+                if (curLeft < iv.second + 6.0f) {
+                    curLeft = iv.second + 6.0f;
                 }
             }
 
             if (curLeft + req.width <= width && std::abs(curLeft - ideal) <= 28.0f) {
                 result.push_back({ req.index, row, curLeft, curLeft - req.anchor, req.width });
+                auto insPos = std::lower_bound(occ.begin(), occ.end(), curLeft,
+                    [](const std::pair<float, float>& iv, float val) { return iv.first < val; });
+                occ.insert(insPos, { curLeft, curLeft + req.width });
                 break;
             }
         }

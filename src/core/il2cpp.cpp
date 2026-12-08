@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
+#include <atomic>
 #include "MinHook.h"
 
 t_domain_get               il2cpp_domain_get = nullptr;
@@ -146,13 +147,16 @@ static std::string FormatForImGuiDisplay(const char* raw) {
     return s;
 }
 
+static SRWLOCK g_toastLock = SRWLOCK_INIT;
+static std::atomic<int> g_activeToastCount{0};
+
 static void AddToastLocked(const char* action, LogType type, const char* text) {
     if (!action || !text) return;
     ToastNotification toast{};
     std::string shapedAction = FormatForImGuiDisplay(action);
     std::string shapedText = FormatForImGuiDisplay(text);
-    strncpy_s(toast.action, shapedAction.c_str(), sizeof(toast.action) - 1);
-    strncpy_s(toast.text, shapedText.c_str(), sizeof(toast.text) - 1);
+    strncpy_s(toast.action, sizeof(toast.action), shapedAction.c_str(), _TRUNCATE);
+    strncpy_s(toast.text, sizeof(toast.text), shapedText.c_str(), _TRUNCATE);
     toast.type = type;
     toast.timestampMs = GetTickCount64();
     toast.durationSec = 3.5f;
@@ -161,6 +165,7 @@ static void AddToastLocked(const char* action, LogType type, const char* text) {
         g_activeToasts.erase(g_activeToasts.begin());
     }
     g_activeToasts.push_back(toast);
+    g_activeToastCount.store((int)g_activeToasts.size(), std::memory_order_release);
 }
 
 void AddToast(const char* action, LogType type, const char* fmt, ...) {
@@ -168,13 +173,20 @@ void AddToast(const char* action, LogType type, const char* fmt, ...) {
     char detailBuf[512];
     va_list ap; va_start(ap, fmt); vsnprintf(detailBuf, sizeof(detailBuf), fmt, ap); va_end(ap);
     detailBuf[sizeof(detailBuf) - 1] = '\0';
-    AcquireSRWLockExclusive(&g_logLock);
+    AcquireSRWLockExclusive(&g_toastLock);
     AddToastLocked(action, type, detailBuf);
-    ReleaseSRWLockExclusive(&g_logLock);
+    ReleaseSRWLockExclusive(&g_toastLock);
+}
+
+bool HasActiveToasts() {
+    return g_activeToastCount.load(std::memory_order_acquire) > 0;
 }
 
 std::vector<ToastNotification> GetActiveToasts() {
-    AcquireSRWLockExclusive(&g_logLock);
+    if (g_activeToastCount.load(std::memory_order_acquire) == 0) {
+        return {};
+    }
+    AcquireSRWLockExclusive(&g_toastLock);
     ULONGLONG now = GetTickCount64();
     for (auto it = g_activeToasts.begin(); it != g_activeToasts.end();) {
         float age = (float)(now - it->timestampMs) / 1000.0f;
@@ -184,8 +196,9 @@ std::vector<ToastNotification> GetActiveToasts() {
             ++it;
         }
     }
+    g_activeToastCount.store((int)g_activeToasts.size(), std::memory_order_release);
     std::vector<ToastNotification> copy = g_activeToasts;
-    ReleaseSRWLockExclusive(&g_logLock);
+    ReleaseSRWLockExclusive(&g_toastLock);
     return copy;
 }
 
@@ -256,11 +269,13 @@ void LogAction(const char* action, LogType type, const char* fmt, ...) {
     }
     g_logHistory.push_back(lm);
 
-    if (g_config.showNotifications) {
-        AddToastLocked(action, type, detailBuf);
-    }
-
     ReleaseSRWLockExclusive(&g_logLock);
+
+    if (g_config.showNotifications) {
+        AcquireSRWLockExclusive(&g_toastLock);
+        AddToastLocked(action, type, detailBuf);
+        ReleaseSRWLockExclusive(&g_toastLock);
+    }
 }
 
 void LogAction(const char* action, bool success, const char* fmt, ...) {

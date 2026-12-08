@@ -84,6 +84,8 @@ static t_SetDirection o_SetDirection = nullptr;
 
 static int s_lastPlayerDirection = 1;
 
+static std::unordered_map<void*, bool> s_moverEnemyCache;
+
 static float CurrentSpeedMul(void* mover) {
     if (!mover) return 1.0f;
     if (mover == g_playerMovers[0] || mover == g_playerMovers[1] || mover == g_playerFootMover || mover == g_playerSteedMover) {
@@ -99,13 +101,20 @@ static float CurrentSpeedMul(void* mover) {
         return 1.0f;
     }
     if (g_config.enemySpeedMultiplier > 0.1f && g_config.enemySpeedMultiplier != 1.0f) {
-        if (!IsUnityObjectAlive(mover)) return 1.0f;
-        if (g_typeEnemy && fn_get_gameObject && fn_GetComponent) {
-            void* go = fn_get_gameObject(mover, mi_get_gameObject);
-            if (IsUnityObjectAlive(go) && fn_GetComponent(go, g_typeEnemy, mi_GetComponent)) {
-                return g_config.enemySpeedMultiplier;
+        auto it = s_moverEnemyCache.find(mover);
+        bool isEnemy = false;
+        if (it != s_moverEnemyCache.end()) {
+            isEnemy = it->second;
+        } else {
+            if (!IsUnityObjectAlive(mover)) return 1.0f;
+            if (g_typeEnemy && fn_get_gameObject && fn_GetComponent) {
+                void* go = fn_get_gameObject(mover, mi_get_gameObject);
+                isEnemy = (IsUnityObjectAlive(go) && fn_GetComponent(go, g_typeEnemy, mi_GetComponent) != nullptr);
             }
+            if (s_moverEnemyCache.size() > 512) s_moverEnemyCache.clear();
+            s_moverEnemyCache[mover] = isEnemy;
         }
+        if (isEnemy) return g_config.enemySpeedMultiplier;
     }
     return 1.0f;
 }
@@ -114,23 +123,26 @@ volatile bool g_isGamePlaying = false;
 volatile bool g_isExiting = false;
 
 static void hk_SetSpeed1(void* m, float s, const void* mi) {
-    if (g_isExiting) { if (o_SetSpeed1) o_SetSpeed1(m, s, mi); return; }
+    if (!o_SetSpeed1) return;
+    if (g_isExiting) { o_SetSpeed1(m, s, mi); return; }
     o_SetSpeed1(m, s * CurrentSpeedMul(m), mi);
 }
 static void hk_SetSpeed2(void* m, float s, int d, const void* mi) {
+    if (!o_SetSpeed2) return;
     if (m && (m == g_playerMovers[0] || m == g_playerMovers[1])) {
         if (d < 0) s_lastPlayerDirection = -1;
         else if (d > 0) s_lastPlayerDirection = 1;
     }
-    if (g_isExiting) { if (o_SetSpeed2) o_SetSpeed2(m, s, d, mi); return; }
+    if (g_isExiting) { o_SetSpeed2(m, s, d, mi); return; }
     o_SetSpeed2(m, s * CurrentSpeedMul(m), d, mi);
 }
 static void hk_ForceSetSpeed(void* m, float s, int d, const void* mi) {
+    if (!o_ForceSetSpeed) return;
     if (m && (m == g_playerMovers[0] || m == g_playerMovers[1])) {
         if (d < 0) s_lastPlayerDirection = -1;
         else if (d > 0) s_lastPlayerDirection = 1;
     }
-    if (g_isExiting) { if (o_ForceSetSpeed) o_ForceSetSpeed(m, s, d, mi); return; }
+    if (g_isExiting) { o_ForceSetSpeed(m, s, d, mi); return; }
     o_ForceSetSpeed(m, s * CurrentSpeedMul(m), d, mi);
 }
 static void hk_SetDirection(void* m, int d, const void* mi) {
@@ -196,70 +208,75 @@ static int s_cachedBiomeIndex = -1;
 
 static int ComputeActiveBiomeIndex() {
     EnsureAttached();
-    void* cHolder = FindClass("Assembly-CSharp", "", "BiomeHolder");
-    if (!cHolder) return 0;
-    void* holder = nullptr;
-    void* fInst = il2cpp_class_get_field_from_name ? il2cpp_class_get_field_from_name(cHolder, "inst") : nullptr;
-    if (fInst && il2cpp_field_static_get_value) {
-        il2cpp_field_static_get_value(fInst, &holder);
-    }
-    if (!holder) {
-        void* mi_getInst = FindMethod(cHolder, "get_Inst", 0);
-        if (mi_getInst) {
-            void* exc = nullptr;
-            holder = il2cpp_runtime_invoke(mi_getInst, nullptr, nullptr, &exc);
+    static void*  s_cHolder = nullptr;
+    static void*  s_fInst = nullptr;
+    static void*  s_miGetInst = nullptr;
+    static size_t s_offCurBiomeData = 0;
+    static size_t s_offBName = 0;
+    static void*  s_miGetBiomeIndex = nullptr;
+    static size_t s_offBiomeIdx = 0;
+    static bool   s_biomeReflInited = false;
+    if (!s_biomeReflInited) {
+        s_cHolder = FindClass("Assembly-CSharp", "", "BiomeHolder");
+        if (s_cHolder) {
+            s_fInst = il2cpp_class_get_field_from_name ? il2cpp_class_get_field_from_name(s_cHolder, "inst") : nullptr;
+            s_miGetInst = FindMethod(s_cHolder, "get_Inst", 0);
+            s_offCurBiomeData = FieldOffset(s_cHolder, "<curBiomeData>k__BackingField");
+            if (!s_offCurBiomeData) s_offCurBiomeData = FieldOffset(s_cHolder, "curBiomeData");
+            if (!s_offCurBiomeData) s_offCurBiomeData = FieldOffset(s_cHolder, "_curBiomeData");
+            s_miGetBiomeIndex = FindMethod(s_cHolder, "get_BiomeIndex", 0);
+            s_offBiomeIdx = FieldOffset(s_cHolder, "<BiomeIndex>k__BackingField");
+            if (!s_offBiomeIdx) s_offBiomeIdx = FieldOffset(s_cHolder, "biomeIndex");
+            if (!s_offBiomeIdx) s_offBiomeIdx = FieldOffset(s_cHolder, "_biomeIndex");
         }
+        void* cBData = FindClass("Assembly-CSharp", "", "BiomeData");
+        if (cBData) s_offBName = FieldOffset(cBData, "blockName");
+        s_biomeReflInited = true;
     }
-    if (!holder) return 0;
+    if (!s_cHolder) return 0;
 
-    // 1. Authoritative check via curBiomeData.blockName first so enum variations across game versions never mismap DLCs!
-    // Normalized return values: 0=Classic, 1=Shogun, 2=DeadLands, 3=NorseLands, 4=K80s, 5=CallOfOlympus, 6=PharaohLands(Egypt)
-    size_t off_curBiomeData = FieldOffset(cHolder, "<curBiomeData>k__BackingField");
-    if (!off_curBiomeData) off_curBiomeData = FieldOffset(cHolder, "curBiomeData");
-    if (!off_curBiomeData) off_curBiomeData = FieldOffset(cHolder, "_curBiomeData");
-    if (off_curBiomeData) {
-        void* bData = *(void**)((char*)holder + off_curBiomeData);
-        if (bData) {
-            void* cBData = FindClass("Assembly-CSharp", "", "BiomeData");
-            size_t off_bName = cBData ? FieldOffset(cBData, "blockName") : 0;
-            if (off_bName) {
-                void* str = *(void**)((char*)bData + off_bName);
-                if (str) {
-                    const wchar_t* wstr = (const wchar_t*)((char*)str + 0x14);
-                    int slen = *(int*)((char*)str + 0x10);
-                    if (slen > 0 && slen < 64) {
-                        std::wstring ws(wstr, slen);
-                        if (ws.find(L"Norse") != std::wstring::npos || ws.find(L"norse") != std::wstring::npos) return 3;
-                        if (ws.find(L"Egypt") != std::wstring::npos || ws.find(L"egypt") != std::wstring::npos || ws.find(L"Pharaoh") != std::wstring::npos || ws.find(L"pharaoh") != std::wstring::npos) return 6;
-                        if (ws.find(L"Greece") != std::wstring::npos || ws.find(L"greece") != std::wstring::npos || ws.find(L"Olympus") != std::wstring::npos) return 5;
-                        if (ws.find(L"Deadlands") != std::wstring::npos || ws.find(L"deadlands") != std::wstring::npos) return 2;
-                        if (ws.find(L"Bamboo") != std::wstring::npos || ws.find(L"Shogun") != std::wstring::npos || ws.find(L"shogun") != std::wstring::npos) return 1;
-                        if (ws.find(L"80s") != std::wstring::npos) return 4;
-                        if (ws.find(L"Oak") != std::wstring::npos || ws.find(L"Birch") != std::wstring::npos || ws.find(L"Medieval") != std::wstring::npos) return 0;
-                    }
+    void* holder = nullptr;
+    if (s_fInst && il2cpp_field_static_get_value) {
+        il2cpp_field_static_get_value(s_fInst, &holder);
+    }
+    if (!holder && s_miGetInst) {
+        typedef void* (*t_GetInst)(const void*);
+        void* fn = MethodPtr(s_miGetInst);
+        if (fn) holder = ((t_GetInst)fn)(s_miGetInst);
+    }
+    if (!IsUnityObjectAlive(holder)) return 0;
+
+    // 1. Authoritative check via curBiomeData.blockName first (zero heap allocs)
+    if (s_offCurBiomeData && s_offBName) {
+        void* bData = *(void**)((char*)holder + s_offCurBiomeData);
+        if (IsValidUserPointer(bData)) {
+            void* str = *(void**)((char*)bData + s_offBName);
+            if (IsValidUserPointer(str)) {
+                int slen = *(int*)((char*)str + 0x10);
+                if (slen > 0 && slen < 64) {
+                    wchar_t wbuf[64];
+                    memcpy(wbuf, (const wchar_t*)((char*)str + 0x14), slen * sizeof(wchar_t));
+                    wbuf[slen] = L'\0';
+                    if (wcsstr(wbuf, L"Norse") || wcsstr(wbuf, L"norse")) return 3;
+                    if (wcsstr(wbuf, L"Egypt") || wcsstr(wbuf, L"egypt") || wcsstr(wbuf, L"Pharaoh") || wcsstr(wbuf, L"pharaoh")) return 6;
+                    if (wcsstr(wbuf, L"Greece") || wcsstr(wbuf, L"greece") || wcsstr(wbuf, L"Olympus")) return 5;
+                    if (wcsstr(wbuf, L"Deadlands") || wcsstr(wbuf, L"deadlands")) return 2;
+                    if (wcsstr(wbuf, L"Bamboo") || wcsstr(wbuf, L"Shogun") || wcsstr(wbuf, L"shogun")) return 1;
+                    if (wcsstr(wbuf, L"80s")) return 4;
+                    if (wcsstr(wbuf, L"Oak") || wcsstr(wbuf, L"Birch") || wcsstr(wbuf, L"Medieval")) return 0;
                 }
             }
         }
     }
 
-    // 2. Fallback to BiomeHolder.get_BiomeIndex
-    // OakAndBirch=0, Bamboo=1, Deadlands=2, Norselands=3, K80s=4, Greece=5, Egypt=6
-    void* mi_getBiomeIndex = FindMethod(cHolder, "get_BiomeIndex", 0);
-    if (mi_getBiomeIndex) {
-        void* exc = nullptr;
-        void* res = il2cpp_runtime_invoke(mi_getBiomeIndex, holder, nullptr, &exc);
-        if (!exc && res && il2cpp_object_unbox) {
-            int rawIdx = *(int*)il2cpp_object_unbox(res);
-            return rawIdx;
-        }
+    // 2. Fallback to BiomeHolder.get_BiomeIndex (direct MethodPtr, zero boxing)
+    if (s_miGetBiomeIndex) {
+        typedef int (*t_GetBI)(void*, const void*);
+        void* fn = MethodPtr(s_miGetBiomeIndex);
+        if (fn) return ((t_GetBI)fn)(holder, s_miGetBiomeIndex);
     }
-
-    size_t off_biomeIdx = FieldOffset(cHolder, "<BiomeIndex>k__BackingField");
-    if (!off_biomeIdx) off_biomeIdx = FieldOffset(cHolder, "biomeIndex");
-    if (!off_biomeIdx) off_biomeIdx = FieldOffset(cHolder, "_biomeIndex");
-    if (off_biomeIdx) {
-        int rawIdx = *(int*)((char*)holder + off_biomeIdx);
-        return rawIdx;
+    if (s_offBiomeIdx) {
+        return *(int*)((char*)holder + s_offBiomeIdx);
     }
     return 0;
 }
@@ -676,13 +693,14 @@ void UpdateMinimapData();
 void UpdateStaminaData();
 void UpdateMonitorData();
 void UpdateSpawnerAvailability();
-int GetActiveTab();
+#include "menu.h"
+// (uses TAB_IDX_SPAWNER from menu.h)
 extern bool g_mapVisible;
 extern bool g_menuVisible;
 
-static float s_liveMonarchX = 0.0f;
+static std::atomic<float> s_liveMonarchX{0.0f};
 float GetLiveMonarchX() {
-    return s_liveMonarchX;
+    return s_liveMonarchX.load(std::memory_order_relaxed);
 }
 
 // Player.Update hook
@@ -695,6 +713,7 @@ static float s_origRun = 0.0f;
 static std::unordered_map<void*, std::pair<float, float>> s_steedBaseSpeeds;
 
 static void ResetSteedSpeedCache() {
+    s_moverEnemyCache.clear();
     if (s_lastSteed && IsUnityObjectAlive(s_lastSteed)) {
         if (s_origWalk > 0.0f && s_offWalkSpeed) *(float*)((char*)s_lastSteed + s_offWalkSpeed) = s_origWalk;
         if (s_origRun > 0.0f && s_offRunSpeed)   *(float*)((char*)s_lastSteed + s_offRunSpeed)  = s_origRun;
@@ -825,7 +844,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
         void* tr = fn_get_transform(self, mi_get_transform);
         if (tr) {
             Vector3 monarchPos = fn_get_position(tr, mi_get_position);
-            s_liveMonarchX = monarchPos.x;
+            s_liveMonarchX.store(monarchPos.x, std::memory_order_relaxed);
         }
     }
 
@@ -837,7 +856,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
     if (g_config.enableStaminaBar) {
         UpdateStaminaData();
     }
-    if (g_menuVisible && GetActiveTab() == 2) {
+    if (g_menuVisible && GetActiveTab() == TAB_IDX_SPAWNER) {
         UpdateSpawnerAvailability();
     }
 #if KE_ENABLE_MUSIC_HUB
@@ -984,10 +1003,15 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
         }
     }
 
-    // Ensure all steeds in the scene have switching and payments unblocked and duplicates cleaned up on player/session change
+    // Defer one-time steed unblock & dedup scan by 1.5s after player/session load so it never stacks onto frame 1!
     static void* s_lastSteedScanPlayer = nullptr;
+    static DWORD s_pendingSteedScanAt = 0;
     if (self != s_lastSteedScanPlayer) {
         s_lastSteedScanPlayer = self;
+        s_pendingSteedScanAt = nowTick + 1500;
+    }
+    if (s_pendingSteedScanAt != 0 && nowTick >= s_pendingSteedScanAt) {
+        s_pendingSteedScanAt = 0;
         extern void DeduplicateAndScanMounts();
         DeduplicateAndScanMounts();
         static void* tSteed = nullptr;
@@ -1271,15 +1295,23 @@ static void hk_WorkerSetCurrentWork(void* self, void* work, const void* mi) {
     if (!self) return;
     // Only clamp workTime on siege stations if builder efficiency/hyper-builders is actually active!
     if (!g_config.hyperBuilders && std::abs(g_config.builderEfficiency - 1.0f) < 0.01f) return;
-    if (work) {
+    if (IsUnityObjectAlive(work)) {
+        static void* s_cBallista = nullptr;
+        static void* s_cCatapult = nullptr;
+        static void* s_cFireTower = nullptr;
+        static void* s_cOil = nullptr;
+        static bool  s_siegeClsInited = false;
+        if (!s_siegeClsInited) {
+            s_cBallista  = FindClass("Assembly-CSharp", "", "Ballista");
+            s_cCatapult  = FindClass("Assembly-CSharp", "", "Catapult");
+            s_cFireTower = FindClass("Assembly-CSharp", "", "FireTower");
+            s_cOil       = FindClass("Assembly-CSharp", "", "OilBarrel");
+            s_siegeClsInited = true;
+        }
         void* klass = *(void**)work;
-        if (klass) {
-            void* type = il2cpp_class_get_type ? il2cpp_class_get_type(klass) : nullptr;
-            const char* name = (type && il2cpp_type_get_name) ? il2cpp_type_get_name(type) : nullptr;
-            if (name && (strstr(name, "Ballista") || strstr(name, "Catapult") || strstr(name, "FireTower") || strstr(name, "Oil"))) {
-                if (off_workerWorkTime) {
-                    *(float*)((char*)self + off_workerWorkTime) = (s_baseWorkTime >= 0.5f) ? s_baseWorkTime : 1.0f;
-                }
+        if (klass && (klass == s_cBallista || klass == s_cCatapult || klass == s_cFireTower || klass == s_cOil)) {
+            if (off_workerWorkTime) {
+                *(float*)((char*)self + off_workerWorkTime) = (s_baseWorkTime >= 0.5f) ? s_baseWorkTime : 1.0f;
             }
         }
     }
@@ -1343,16 +1375,20 @@ static void* hk_GetSteedByType(void* self, int steedType, const void* mi) {
 
 static void UpdateLargerBeggarCamps() {
     static int s_lastTargetMax = 2;
-    static DWORD s_lastCampTick = 0;
-    DWORD now = GetTickCount();
+    static void* s_lastCampKingdom = nullptr;
+    void* curK = GetKingdomSingleton();
+    if (!curK) return;
     int targetMax = (g_config.campMaxVagrants > 2) ? g_config.campMaxVagrants : (g_config.largerCamps ? 6 : 2);
     if (targetMax < 2) targetMax = 2;
     if (targetMax > 20) targetMax = 20;
-    bool changed = (targetMax != s_lastTargetMax);
-    if (!changed && targetMax <= 2) return;
-    if (!changed && (now - s_lastCampTick < 5000)) return;
-    s_lastCampTick = now;
+    bool changed = (targetMax != s_lastTargetMax) || (curK != s_lastCampKingdom);
+    if (!changed) return;
+    if (targetMax <= 2 && s_lastTargetMax <= 2) {
+        s_lastCampKingdom = curK;
+        return;
+    }
     s_lastTargetMax = targetMax;
+    s_lastCampKingdom = curK;
 
     static void* s_tCamp = nullptr;
     static size_t s_offMaxBeggars = 0;
@@ -3296,10 +3332,10 @@ void UpdateBuilderBuffs() {
         return;
     }
 
-    // Throttle maintenance scans when already buffed to every 5000ms (unless slider/toggle just changed)
+    // Throttle maintenance scans when already buffed to every 15000ms (slider/toggle changes still apply immediately)
     static DWORD s_lastWorkerScanTick = 0;
     DWORD now = GetTickCount();
-    if (!configChanged && wantsBuff && s_buildersBuffed && (now - s_lastWorkerScanTick < 5000)) {
+    if (!configChanged && wantsBuff && s_buildersBuffed && (now - s_lastWorkerScanTick < 15000)) {
         return;
     }
     s_lastWorkerScanTick = now;
@@ -3312,6 +3348,33 @@ void UpdateBuilderBuffs() {
     extern void GetActiveSiegeWeapons(std::vector<void*>& outWeapons);
     GetActiveSiegeWeapons(activeSiegeWeapons);
 
+    // Precompute siege weapon positions ONCE outside the worker loop (O(W+S) instead of O(W*S) IL2CPP calls!)
+    std::vector<Vector3> siegePositions;
+    if (!activeSiegeWeapons.empty() && fn_get_transform && fn_get_position) {
+        siegePositions.reserve(activeSiegeWeapons.size());
+        for (void* siegeObj : activeSiegeWeapons) {
+            if (!siegeObj || !IsUnityObjectAlive(siegeObj)) continue;
+            void* sTr = fn_get_transform(siegeObj, mi_get_transform);
+            if (IsUnityObjectAlive(sTr)) {
+                siegePositions.push_back(fn_get_position(sTr, mi_get_position));
+            }
+        }
+    }
+
+    // Cache siege class pointers once (eliminates leaking il2cpp_type_get_name per worker!)
+    static void* s_cBallistaW = nullptr;
+    static void* s_cCatapultW = nullptr;
+    static void* s_cFireTowerW = nullptr;
+    static void* s_cOilW = nullptr;
+    static bool  s_siegeWInited = false;
+    if (!s_siegeWInited) {
+        s_cBallistaW  = FindClass("Assembly-CSharp", "", "Ballista");
+        s_cCatapultW  = FindClass("Assembly-CSharp", "", "Catapult");
+        s_cFireTowerW = FindClass("Assembly-CSharp", "", "FireTower");
+        s_cOilW       = FindClass("Assembly-CSharp", "", "OilBarrel");
+        s_siegeWInited = true;
+    }
+
     auto ApplyToWorker = [&](void* worker) {
         if (!worker || !IsUnityObjectAlive(worker)) return;
         void* go = fn_get_gameObject ? fn_get_gameObject(worker, mi_get_gameObject) : nullptr;
@@ -3319,17 +3382,13 @@ void UpdateBuilderBuffs() {
 
         bool isOperatingSiege = false;
 
-        // 1. Current assigned work check
+        // 1. Current assigned work check (O(1) class pointer compare, zero allocations)
         if (off_workerCurrentWork) {
             void* currentWork = *(void**)((char*)worker + off_workerCurrentWork);
             if (currentWork && IsUnityObjectAlive(currentWork)) {
                 void* workKlass = *(void**)currentWork;
-                if (workKlass) {
-                    void* type = il2cpp_class_get_type ? il2cpp_class_get_type(workKlass) : nullptr;
-                    const char* kName = (type && il2cpp_type_get_name) ? il2cpp_type_get_name(type) : nullptr;
-                    if (kName && (strstr(kName, "Ballista") || strstr(kName, "Catapult") || strstr(kName, "FireTower") || strstr(kName, "Oil"))) {
-                        isOperatingSiege = true;
-                    }
+                if (workKlass && (workKlass == s_cBallistaW || workKlass == s_cCatapultW || workKlass == s_cFireTowerW || workKlass == s_cOilW)) {
+                    isOperatingSiege = true;
                 }
             }
         }
@@ -3342,22 +3401,17 @@ void UpdateBuilderBuffs() {
             }
         }
 
-        // 3. Proximity distance check (< 8.0 meters to any active Ballista or Catapult - Zero GC allocations)
-        if (!isOperatingSiege && !activeSiegeWeapons.empty() && fn_get_transform && fn_get_position) {
+        // 3. Proximity distance check (< 8.0 meters to precomputed siege positions)
+        if (!isOperatingSiege && !siegePositions.empty() && fn_get_transform && fn_get_position) {
             void* tr = fn_get_transform(worker, mi_get_transform);
-            if (tr) {
+            if (IsUnityObjectAlive(tr)) {
                 Vector3 wPos = fn_get_position(tr, mi_get_position);
-                for (void* siegeObj : activeSiegeWeapons) {
-                    if (!siegeObj || !IsUnityObjectAlive(siegeObj)) continue;
-                    void* sTr = fn_get_transform(siegeObj, mi_get_transform);
-                    if (sTr) {
-                        Vector3 sPos = fn_get_position(sTr, mi_get_position);
-                        float dx = wPos.x - sPos.x;
-                        float dy = wPos.y - sPos.y;
-                        if (dx * dx + dy * dy < 64.0f) { // 8.0 meters
-                            isOperatingSiege = true;
-                            break;
-                        }
+                for (const Vector3& sPos : siegePositions) {
+                    float dx = wPos.x - sPos.x;
+                    float dy = wPos.y - sPos.y;
+                    if (dx * dx + dy * dy < 64.0f) { // 8.0 meters
+                        isOperatingSiege = true;
+                        break;
                     }
                 }
             }
@@ -3533,13 +3587,15 @@ void UpdateInstantBuild() {
     s_lastState = true;
 
     if (!fn_FindAll) return;
-    if (!justEnabled && (now - s_lastScanTick < 2500)) {
+    if (!justEnabled && (now - s_lastScanTick < 5000)) {
         return;
     }
     s_lastScanTick = now;
 
     // 1. Scan WorkableBuilding instances currently under construction
+    typedef bool (*t_GetBoolMethod)(void*, const void*);
     if (tWB && mi_CompleteConstruction && mi_get_UnderConstruction) {
+        t_GetBoolMethod fnUnderConst = (t_GetBoolMethod)MethodPtr(mi_get_UnderConstruction);
         void* arr = fn_FindAll(tWB, mi_FindAll);
         if (arr) {
             unsigned n = il2cpp_array_length(arr);
@@ -3547,10 +3603,9 @@ void UpdateInstantBuild() {
             for (unsigned i = 0; i < n; ++i) {
                 void* wb = items[i];
                 if (!wb || !IsUnityObjectAlive(wb)) continue;
-                void* exc = nullptr;
-                void* res = il2cpp_runtime_invoke(mi_get_UnderConstruction, wb, nullptr, &exc);
-                if (!exc && res && *(bool*)il2cpp_object_unbox(res)) {
-                    exc = nullptr;
+                bool underConst = fnUnderConst ? fnUnderConst(wb, mi_get_UnderConstruction) : false;
+                if (underConst) {
+                    void* exc = nullptr;
                     il2cpp_runtime_invoke(mi_CompleteConstruction, wb, nullptr, &exc);
                 }
             }
@@ -3560,6 +3615,7 @@ void UpdateInstantBuild() {
     // 2. Scan ConstructionBuildingComponent instances - ONLY force complete if actively needing work!
     // This prevents playing repetitive build completion fanfares/sounds on already finished structures.
     if (tCBC && mi_ForceComplete) {
+        t_GetBoolMethod fnNeedsMoreWork = mi_get_NeedsMoreWork ? (t_GetBoolMethod)MethodPtr(mi_get_NeedsMoreWork) : nullptr;
         void* arr = fn_FindAll(tCBC, mi_FindAll);
         if (arr) {
             unsigned n = il2cpp_array_length(arr);
@@ -3568,10 +3624,8 @@ void UpdateInstantBuild() {
                 void* cbc = items[i];
                 if (!cbc || !IsUnityObjectAlive(cbc)) continue;
 
-                if (mi_get_NeedsMoreWork) {
-                    void* exc = nullptr;
-                    void* res = il2cpp_runtime_invoke(mi_get_NeedsMoreWork, cbc, nullptr, &exc);
-                    if (!exc && res && !*(bool*)il2cpp_object_unbox(res)) {
+                if (fnNeedsMoreWork) {
+                    if (!fnNeedsMoreWork(cbc, mi_get_NeedsMoreWork)) {
                         continue; // Already completely built; skip to prevent audio spam
                     }
                 } else if (off_cbcBuildPoints && off_cbcCurBuildPoints) {
@@ -5127,11 +5181,9 @@ static void DoSweepGroundCoinsToBank(bool silent) {
         s_inited = true;
     }
 
-    // Query all active DroppableCurrency periodically or when manual sweep is invoked
-    static DWORD s_lastAutoSweepQuery = 0;
+    // Seed DroppableCurrency set once per Kingdom (OnEnable/OnDisable hooks maintain it live) or on manual sweep
     DWORD now = GetTickCount();
-    if ((!silent || (now - s_lastAutoSweepQuery > 2500) || k != s_coinSeededKingdom || s_liveDroppableCurrencies.empty()) && s_typeDropCur && fn_FindAll) {
-        s_lastAutoSweepQuery = now;
+    if ((!silent || k != s_coinSeededKingdom) && s_typeDropCur && fn_FindAll) {
         s_coinSeededKingdom = k;
         void* arr = fn_FindAll(s_typeDropCur, mi_FindAll);
         if (arr) {
@@ -5221,16 +5273,13 @@ static void DoSweepGroundCoinsToBank(bool silent) {
             continue;
         }
 
-        // Check if already picked up via get_pickedUp method
+        // Check if already picked up via get_pickedUp method (direct MethodPtr, zero GC boxing)
         if (s_miGetPickedUp) {
-            void* exc = nullptr;
-            void* res = il2cpp_runtime_invoke(s_miGetPickedUp, dc, nullptr, &exc);
-            if (!exc && res && il2cpp_object_unbox) {
-                bool isPickedUp = *(bool*)il2cpp_object_unbox(res);
-                if (isPickedUp) {
-                    s_groundCoinRestMap.erase(dc);
-                    continue;
-                }
+            typedef bool (*t_GetPickedUp)(void*, const void*);
+            t_GetPickedUp fnPickedUp = (t_GetPickedUp)MethodPtr(s_miGetPickedUp);
+            if (fnPickedUp && fnPickedUp(dc, s_miGetPickedUp)) {
+                s_groundCoinRestMap.erase(dc);
+                continue;
             }
         }
 

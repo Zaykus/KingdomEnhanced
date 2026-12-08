@@ -44,12 +44,14 @@ static void Resolve() {
     HMODULE ga = GetModuleHandleA("GameAssembly.dll");
     if (!ga) {
         Log("Resolve: GameAssembly.dll not found in process memory");
+        InterlockedExchange(&g_resolved, 0);
         return;
     }
 
     Log("Resolve: initializing IL2CPP runtime hooks...");
     if (!InitIL2CPP(ga)) {
         Log("Resolve: InitIL2CPP failed!");
+        InterlockedExchange(&g_resolved, 0);
         return;
     }
 

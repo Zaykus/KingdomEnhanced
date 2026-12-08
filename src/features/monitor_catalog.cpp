@@ -1,10 +1,11 @@
 #include "monitor_catalog.h"
 #include <algorithm>
+#include <mutex>
 #include <unordered_map>
 
 static std::vector<CatalogEntry> s_entries;
 static std::unordered_map<std::string, size_t> s_keyIndex;
-static bool s_inited = false;
+static std::once_flag s_catalogInitFlag;
 
 struct RawCatalogItem {
     const char* key;
@@ -441,12 +442,11 @@ static const std::unordered_map<std::string, KoCatalogInfo> kKoCatalog = {
 };
 
 void InitCatalog() {
-    if (s_inited) return;
-
-    size_t count = sizeof(kRawItems) / sizeof(kRawItems[0]);
-    s_entries.clear();
-    s_entries.reserve(count);
-    s_keyIndex.clear();
+    std::call_once(s_catalogInitFlag, []() {
+        size_t count = sizeof(kRawItems) / sizeof(kRawItems[0]);
+        s_entries.clear();
+        s_entries.reserve(count);
+        s_keyIndex.clear();
 
     for (size_t i = 0; i < count; i++) {
         const auto& r = kRawItems[i];
@@ -490,8 +490,7 @@ void InitCatalog() {
         s_entries.push_back(e);
         s_keyIndex[r.key] = i;
     }
-
-    s_inited = true;
+    });
 }
 
 

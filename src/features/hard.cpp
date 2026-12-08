@@ -128,8 +128,18 @@ static void hk_PortalUpdate(void* thisPtr, const void* mi) {
         return;
     }
     bool customPortalRate = (g_config.portalSpawnRate > 0.05f && std::abs(g_config.portalSpawnRate - 1.0f) > 0.01f);
-    if ((customPortalRate || !s_portalBaselines.empty()) && IsUnityObjectAlive(thisPtr)) {
+    if (!customPortalRate && s_portalBaselines.empty()) {
+        if (o_PortalUpdate) o_PortalUpdate(thisPtr, mi);
+        return;
+    }
+    if (IsUnityObjectAlive(thisPtr)) {
         if (customPortalRate) {
+            if (s_portalBaselines.size() > 64) {
+                for (auto it = s_portalBaselines.begin(); it != s_portalBaselines.end(); ) {
+                    if (!it->first || !IsUnityObjectAlive(it->first)) it = s_portalBaselines.erase(it);
+                    else ++it;
+                }
+            }
             auto& base = s_portalBaselines[thisPtr];
             if (off_portalInterval) {
                 float cur = *(float*)((char*)thisPtr + off_portalInterval);
@@ -146,16 +156,17 @@ static void hk_PortalUpdate(void* thisPtr, const void* mi) {
                 }
             }
         } else {
-            auto it = s_portalBaselines.find(thisPtr);
-            if (it != s_portalBaselines.end()) {
-                if (off_portalInterval && it->second.first > 0.0f) {
-                    *(float*)((char*)thisPtr + off_portalInterval) = it->second.first;
+            // Restore all live portals in one shot and clear map so future frames exit in O(1)
+            for (auto& kv : s_portalBaselines) {
+                if (!kv.first || !IsUnityObjectAlive(kv.first)) continue;
+                if (off_portalInterval && kv.second.first > 0.0f) {
+                    *(float*)((char*)kv.first + off_portalInterval) = kv.second.first;
                 }
-                if (off_portalDefense && it->second.second > 0.0f) {
-                    *(float*)((char*)thisPtr + off_portalDefense) = it->second.second;
+                if (off_portalDefense && kv.second.second > 0.0f) {
+                    *(float*)((char*)kv.first + off_portalDefense) = kv.second.second;
                 }
-                s_portalBaselines.erase(it);
             }
+            s_portalBaselines.clear();
         }
     }
     if (o_PortalUpdate) o_PortalUpdate(thisPtr, mi);

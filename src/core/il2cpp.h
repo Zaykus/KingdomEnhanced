@@ -142,6 +142,7 @@ void ClearLogBuffer();
 const char* GetLogFilePath();
 
 void AddToast(const char* action, LogType type, const char* fmt, ...);
+bool HasActiveToasts();
 std::vector<ToastNotification> GetActiveToasts();
 
 // Reflection & Hooking Utilities

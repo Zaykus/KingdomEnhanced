@@ -776,6 +776,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
     static int s_lastBiomeIndex = -1;
     static DWORD s_lastBiomeCheckTick = 0;
     static DWORD s_lastIslandTravelLogTick = 0;
+    static DWORD s_worldLoadGraceUntil = 0;
     DWORD nowTick = GetTickCount();
 
     if (self != s_lastPlayerSelf || s_cachedBiomeIndex == -1 || nowTick - s_lastBiomeCheckTick >= 1000) {
@@ -790,6 +791,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
         s_exitedToMenu = false;
         s_lastPlayerSelf = self;
         s_lastBiomeIndex = curBiome;
+        s_worldLoadGraceUntil = nowTick + 1200; // Defer background FindAll updaters until world/HUD load settles
         g_currentPlayer = self;
         g_playerMovers[0] = nullptr;
         g_playerFootMover = nullptr;
@@ -869,7 +871,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
 
     static DWORD lastBuilderTick = 0;
     static int s_tickPhase = 0;
-    if (nowTick - lastBuilderTick >= 250) {
+    if (nowTick >= s_worldLoadGraceUntil && nowTick - lastBuilderTick >= 250) {
         lastBuilderTick = nowTick;
         int phase = (s_tickPhase++) & 3;
         if (phase == 0) {
@@ -1362,6 +1364,37 @@ static void hk_WorkerSetCurrentWork(void* self, void* work, const void* mi) {
     }
 }
 
+typedef void (*t_ForestItemFadeAndRemove)(void* self, float delay, const void* mi);
+static t_ForestItemFadeAndRemove o_ForestItemFadeAndRemove = nullptr;
+
+static void hk_ForestItemFadeAndRemove(void* self, float delay, const void* mi) {
+    if (!g_isExiting && g_isGamePlaying && (g_config.protectCampsWhenClearing || g_config.protectMerchantCamp) &&
+        IsUnityObjectAlive(self) && fn_get_gameObject && fn_GetComponent) {
+        static void* s_typeBeggarCampFI = nullptr;
+        static void* s_typeMerchantFI   = nullptr;
+        static bool  s_fiTypesInited    = false;
+        if (!s_fiTypesInited) {
+            void* cBC = FindClass("Assembly-CSharp", "", "BeggarCamp");
+            if (cBC) s_typeBeggarCampFI = il2cpp_type_get_object(il2cpp_class_get_type(cBC));
+            void* cMS = FindClass("Assembly-CSharp", "", "MerchantSpawner");
+            if (cMS) s_typeMerchantFI = il2cpp_type_get_object(il2cpp_class_get_type(cMS));
+            s_fiTypesInited = true;
+        }
+        void* go = fn_get_gameObject(self, mi_get_gameObject);
+        if (IsUnityObjectAlive(go)) {
+            if (g_config.protectCampsWhenClearing && s_typeBeggarCampFI &&
+                fn_GetComponent(go, s_typeBeggarCampFI, mi_GetComponent)) {
+                return; // Keep Vagrant Camp intact even if surrounding trees are cleared (also guards Pharaoh Lands vanilla bug)
+            }
+            if (g_config.protectMerchantCamp && s_typeMerchantFI &&
+                fn_GetComponent(go, s_typeMerchantFI, mi_GetComponent)) {
+                return; // Keep Merchant Camp intact even if surrounding trees are cleared
+            }
+        }
+    }
+    if (o_ForestItemFadeAndRemove) o_ForestItemFadeAndRemove(self, delay, mi);
+}
+
 typedef void (*t_DroppableDropInWater)(void* self, const void* mi);
 static t_DroppableDropInWater o_DroppableDropInWater = nullptr;
 
@@ -1695,6 +1728,12 @@ void InitFeatures() {
     if (cDroppableHook) {
         HookMethod(cDroppableHook, "DropInWater", 0, (void*)hk_DroppableDropInWater, (void**)&o_DroppableDropInWater);
         Log("InitFeatures: Droppable.DropInWater hooked (Buoyant Currency)");
+    }
+
+    void* cForestItemHook = FindClass("Assembly-CSharp", "", "ForestItem");
+    if (cForestItemHook) {
+        HookMethod(cForestItemHook, "FadeAndRemove", 1, (void*)hk_ForestItemFadeAndRemove, (void**)&o_ForestItemFadeAndRemove);
+        Log("InitFeatures: ForestItem.FadeAndRemove hooked (Protect Camps)");
     }
 
     void* cBiomeAssets = FindClass("Assembly-CSharp", "", "BiomeSpecificAssets");
@@ -5683,13 +5722,25 @@ static void UpdateAutoPayShrines() {
     if (!IsUnityObjectAlive(pTr)) return;
     float playerX = fn_get_position(pTr, mi_get_position).x;
 
-    void* arr = fn_FindAll(s_typeStatue, mi_FindAll);
-    if (!arr) return;
-    unsigned n = il2cpp_array_length(arr);
-    void** items = (void**)((char*)arr + 0x20);
+    // Cache Statue instances once per Kingdom (shrines never spawn mid-island; zero periodic FindAll!)
+    static void* s_statueSeededKingdom = nullptr;
+    static std::vector<void*> s_cachedStatues;
+    void* curK = GetKingdomSingleton();
+    if (curK != s_statueSeededKingdom) {
+        s_statueSeededKingdom = curK;
+        s_cachedStatues.clear();
+        void* arr = fn_FindAll(s_typeStatue, mi_FindAll);
+        if (arr) {
+            unsigned n = il2cpp_array_length(arr);
+            void** items = (void**)((char*)arr + 0x20);
+            s_cachedStatues.reserve(n);
+            for (unsigned i = 0; i < n; ++i) {
+                if (items[i] && IsUnityObjectAlive(items[i])) s_cachedStatues.push_back(items[i]);
+            }
+        }
+    }
 
-    for (unsigned i = 0; i < n; ++i) {
-        void* st = items[i];
+    for (void* st : s_cachedStatues) {
         if (!st || !IsUnityObjectAlive(st)) continue;
         // Only auto-pay Coin-cost shrines (_currency == 0), never auto-spend Gems!
         if (s_offCurrency && *(int*)((char*)st + s_offCurrency) != 0) continue;
@@ -6285,7 +6336,7 @@ void ClearForestNearWalls() {
                     float tx = GetObjectX(tree);
                     bool nearProtected = false;
                     for (float px : protectedX) {
-                        if (std::abs(tx - px) < 6.5f) {
+                        if (std::abs(tx - px) < 9.0f) {
                             nearProtected = true;
                             skippedProtected++;
                             break;

@@ -19,6 +19,8 @@ struct ConfigSettings {
     int buyFarmerKey = '3';      // Remote Shop: Buy Farmer (Scythe)
     int buyPikeKey   = '4';      // Remote Shop: Buy Pike / Ninja / Javelin
     int buyBarrelKey = '5';      // Remote Shop: Buy Explosive Barrel
+    int buyKnightKey = '6';      // Remote Shop: Buy Knight Shield (Keep)
+    int buySwordKey  = '7';      // Remote Shop: Buy Iron Sword (Forge)
     int dropCoinCount = 10;
     int dropGemCount = 2;
 

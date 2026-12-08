@@ -2100,14 +2100,14 @@ void RenderModMenu() {
             }
 
             ImGui::Spacing();
-            const char* remoteBuyKeyNames[] = { "1", "2", "3", "4", "5", "6", "B", "R", "T", "F6", "F7", "F8", TR("KEY_NONE_OPT") };
-            const int   remoteBuyKeyCodes[] = { '1', '2', '3', '4', '5', '6', 'B', 'R', 'T', VK_F6, VK_F7, VK_F8, 0 };
+            const char* remoteBuyKeyNames[] = { "1", "2", "3", "4", "5", "6", "7", "B", "R", "T", "F6", "F7", "F8", TR("KEY_NONE_OPT") };
+            const int   remoteBuyKeyCodes[] = { '1', '2', '3', '4', '5', '6', '7', 'B', 'R', 'T', VK_F6, VK_F7, VK_F8, 0 };
             auto DrawRemoteBuyKey = [&](const char* comboId, const char* labelKey, int& cfgKey) {
-                int idx = 12;
-                for (int k = 0; k < 13; ++k) {
+                int idx = 13;
+                for (int k = 0; k < 14; ++k) {
                     if (remoteBuyKeyCodes[k] == cfgKey) { idx = k; break; }
                 }
-                if (DrawLabeledCombo(comboId, labelKey, &idx, remoteBuyKeyNames, 13, 130.0f * scale)) {
+                if (DrawLabeledCombo(comboId, labelKey, &idx, remoteBuyKeyNames, 14, 130.0f * scale)) {
                     cfgKey = remoteBuyKeyCodes[idx];
                     SaveConfig();
                 }
@@ -2117,6 +2117,8 @@ void RenderModMenu() {
             DrawRemoteBuyKey("##BuyFarmerKeyCombo", "LBL_BUY_FARMER_KEY", g_config.buyFarmerKey);
             DrawRemoteBuyKey("##BuyPikeKeyCombo",   "LBL_BUY_PIKE_KEY",   g_config.buyPikeKey);
             DrawRemoteBuyKey("##BuyBarrelKeyCombo", "LBL_BUY_BARREL_KEY", g_config.buyBarrelKey);
+            DrawRemoteBuyKey("##BuyKnightKeyCombo", "LBL_BUY_KNIGHT_KEY", g_config.buyKnightKey);
+            DrawRemoteBuyKey("##BuySwordKeyCombo",  "LBL_BUY_SWORD_KEY",  g_config.buySwordKey);
 
 #if KE_ENABLE_MUSIC_HUB
             ImGui::Spacing();

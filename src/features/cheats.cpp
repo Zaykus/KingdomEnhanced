@@ -1228,13 +1228,14 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
                       TR_RAW(g_config.autoChopTrees ? "STATE_ON" : "STATE_OFF"));
         }
 
-        // Remote Shop Instant Buy hotkeys
-        static bool buyWasDown[5] = { false, false, false, false, false };
-        const int buyKeys[5] = {
+        // Remote Shop Instant Buy hotkeys (1-7)
+        static bool buyWasDown[7] = { false, false, false, false, false, false, false };
+        const int buyKeys[7] = {
             g_config.buyArcherKey, g_config.buyWorkerKey, g_config.buyFarmerKey,
-            g_config.buyPikeKey,   g_config.buyBarrelKey
+            g_config.buyPikeKey,   g_config.buyBarrelKey, g_config.buyKnightKey,
+            g_config.buySwordKey
         };
-        for (int b = 0; b < 5; ++b) {
+        for (int b = 0; b < 7; ++b) {
             bool bDown = buyKeys[b] ? ((GetAsyncKeyState(buyKeys[b]) & 0x8000) != 0) : false;
             if (bDown && !buyWasDown[b] && !g_menuVisible) {
                 RemoteBuyShopUnit(b);
@@ -6327,18 +6328,25 @@ void RemoteBuyShopUnit(int shopKind) {
         void* player = GetCurrentPlayer();
         if (!player || !IsUnityObjectAlive(player) || !fn_FindAll || !mi_FindAll) return;
 
-        static const char* kShopNames[5] = { "Archer", "Worker", "Farmer", "Pike", "Explosive Barrel" };
-        const char* unitLabel = (shopKind >= 0 && shopKind < 5) ? kShopNames[shopKind] : "Unit";
+        static const char* kShopNames[7] = { "Archer", "Worker", "Farmer", "Pike", "Explosive Barrel", "Knight Banner", "Iron Sword" };
+        const char* unitLabel = (shopKind >= 0 && shopKind < 7) ? kShopNames[shopKind] : "Unit";
 
         static void* s_typePayableShop = nullptr;
         static void* s_typeWorkshopBarrel = nullptr;
+        static void* s_typePayableShield = nullptr;
+        static void* s_typePayableForge = nullptr;
         static void* s_typeShopTag = nullptr;
         static size_t s_offShopTagType = 0;
+        static size_t s_offForgeSide = 0;
         static size_t s_offInteractingPlayer = 0;
         static void* s_miShopCanPay = nullptr;
         static void* s_miShopPay = nullptr;
         static void* s_miBarrelCanPay = nullptr;
         static void* s_miBarrelPay = nullptr;
+        static void* s_miShieldCanPay = nullptr;
+        static void* s_miShieldPay = nullptr;
+        static void* s_miForgeCanPay = nullptr;
+        static void* s_miForgePay = nullptr;
         static void* s_miGetPrice = nullptr;
         static bool s_rsInited = false;
         if (!s_rsInited) {
@@ -6354,6 +6362,19 @@ void RemoteBuyShopUnit(int shopKind) {
                 s_miBarrelCanPay     = FindMethod(cBarrel, "CanPay", 1);
                 s_miBarrelPay        = FindMethod(cBarrel, "Pay", 0);
             }
+            void* cShield = FindClass("Assembly-CSharp", "", "PayableShield");
+            if (cShield) {
+                s_typePayableShield = il2cpp_type_get_object(il2cpp_class_get_type(cShield));
+                s_miShieldCanPay    = FindMethod(cShield, "CanPay", 1);
+                s_miShieldPay       = FindMethod(cShield, "Pay", 0);
+            }
+            void* cForge = FindClass("Assembly-CSharp", "", "PayableForge");
+            if (cForge) {
+                s_typePayableForge = il2cpp_type_get_object(il2cpp_class_get_type(cForge));
+                s_miForgeCanPay    = FindMethod(cForge, "CanPay", 1);
+                s_miForgePay       = FindMethod(cForge, "Pay", 0);
+                s_offForgeSide     = FieldOffset(cForge, "side");
+            }
             void* cTag = FindClass("Assembly-CSharp", "", "ShopTag");
             if (cTag) {
                 s_typeShopTag = il2cpp_type_get_object(il2cpp_class_get_type(cTag));
@@ -6365,11 +6386,15 @@ void RemoteBuyShopUnit(int shopKind) {
                 s_offInteractingPlayer = FieldOffset(cPayable, "_interactingPlayer");
                 if (!s_miShopCanPay)   s_miShopCanPay   = FindMethod(cPayable, "CanPay", 1);
                 if (!s_miBarrelCanPay) s_miBarrelCanPay = FindMethod(cPayable, "CanPay", 1);
+                if (!s_miShieldCanPay) s_miShieldCanPay = FindMethod(cPayable, "CanPay", 1);
+                if (!s_miForgeCanPay)  s_miForgeCanPay  = FindMethod(cPayable, "CanPay", 1);
             }
             s_rsInited = true;
         }
-        void* miCanPay = (shopKind == 4) ? s_miBarrelCanPay : s_miShopCanPay;
-        void* miPay    = (shopKind == 4) ? s_miBarrelPay    : s_miShopPay;
+        void* miCanPay = (shopKind == 4) ? s_miBarrelCanPay :
+                         (shopKind == 5) ? s_miShieldCanPay : s_miShopCanPay;
+        void* miPay    = (shopKind == 4) ? s_miBarrelPay :
+                         (shopKind == 5) ? s_miShieldPay : s_miShopPay;
         if (!miCanPay || !s_miGetPrice || !miPay) {
             LogAction("RemoteShop", LogType::Error, "Remote Shop API unavailable");
             return;
@@ -6419,6 +6444,25 @@ void RemoteBuyShopUnit(int shopKind) {
                     }
                 }
             }
+        } else if (shopKind == 5) {
+            // Knight Banner / Keep Shield (PayableShield on Stone/Iron Castle)
+            if (s_typePayableShield) {
+                void* arr = fn_FindAll(s_typePayableShield, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* sh = items[i];
+                        if (!sh || !IsUnityObjectAlive(sh)) continue;
+                        void* go = fn_get_gameObject ? fn_get_gameObject(sh, mi_get_gameObject) : nullptr;
+                        if (!go || !IsUnityObjectAlive(go) || (fn_ActiveInHier && !fn_ActiveInHier(go, mi_ActiveInHier))) continue;
+                        anyMatchingBuilt = true;
+                        if (!checkCanPay(sh)) continue;
+                        float d = std::abs(getPayableX(sh) - playerX);
+                        if (d < bestDist) { bestDist = d; bestShop = sh; }
+                    }
+                }
+            }
         } else if (s_typePayableShop && s_typeShopTag && s_offShopTagType && fn_get_gameObject && fn_GetComponent) {
             void* arr = fn_FindAll(s_typePayableShop, mi_FindAll);
             if (arr) {
@@ -6437,11 +6481,33 @@ void RemoteBuyShopUnit(int shopKind) {
                     else if (shopKind == 1) match = (st == 1); // Hammer
                     else if (shopKind == 2) match = (st == 2); // Scythe
                     else if (shopKind == 3) match = (st == 9 || st == 10 || st == 7 || st == 8 || st == 16); // PikeLeft/Right, NinjaLeft/Right, JavelinShop
+                    else if (shopKind == 6) match = (st == 5); // Forge (Iron Sword shop!)
                     if (!match) continue;
                     anyMatchingBuilt = true;
                     if (!checkCanPay(sh)) continue;
                     float d = std::abs(getPayableX(sh) - playerX);
                     if (d < bestDist) { bestDist = d; bestShop = sh; }
+                }
+            }
+            // Fallback for Iron Sword / Knight Armor on PayableForge (Side.Left == -1) if no PayableShop(Forge) matched
+            if (shopKind == 6 && !bestShop && s_typePayableForge && s_miForgeCanPay && s_miForgePay) {
+                void* arrF = fn_FindAll(s_typePayableForge, mi_FindAll);
+                if (arrF) {
+                    miCanPay = s_miForgeCanPay;
+                    miPay    = s_miForgePay;
+                    unsigned n = il2cpp_array_length(arrF);
+                    void** items = (void**)((char*)arrF + 0x20);
+                    for (unsigned i = 0; i < n; ++i) {
+                        void* f = items[i];
+                        if (!f || !IsUnityObjectAlive(f)) continue;
+                        void* go = fn_get_gameObject ? fn_get_gameObject(f, mi_get_gameObject) : nullptr;
+                        if (!go || !IsUnityObjectAlive(go) || (fn_ActiveInHier && !fn_ActiveInHier(go, mi_ActiveInHier))) continue;
+                        if (s_offForgeSide && *(int*)((char*)f + s_offForgeSide) != -1 /*Side.Left*/) continue;
+                        anyMatchingBuilt = true;
+                        if (!checkCanPay(f)) continue;
+                        float d = std::abs(getPayableX(f) - playerX);
+                        if (d < bestDist) { bestDist = d; bestShop = f; }
+                    }
                 }
             }
         }

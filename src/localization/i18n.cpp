@@ -19,6 +19,10 @@ struct Entry {
 
 static const std::unordered_map<std::string, Entry> kDict = {
     // Tabs
+    { "TAB_PLAYER", { "[ PLAYER ]", "[ 君主 ]", "[ 군주 ]", "[ MONARCA ]", "[ SPIELER ]", "[ JOUEUR ]", "[ الحاكم ]" } },
+    { "TAB_ECONOMY", { "[ ECONOMY ]", "[ 经济 ]", "[ 경제 ]", "[ ECONOMÍA ]", "[ WIRTSCHAFT ]", "[ ÉCONOMIE ]", "[ الاقتصاد ]" } },
+    { "TAB_ARMY", { "[ ARMY ]", "[ 军队 ]", "[ 군대 ]", "[ EJÉRCITO ]", "[ ARMEE ]", "[ ARMÉE ]", "[ الجيش ]" } },
+    { "TAB_KINGDOM", { "[ KINGDOM ]", "[ 王国 ]", "[ 왕국 ]", "[ REINO ]", "[ KÖNIGREICH ]", "[ ROYAUME ]", "[ المملكة ]" } },
     { "TAB_MAIN", { "[ MAIN ]", "[ 首页 ]", "[ 메인 ]", "[ PRINCIPAL ]", "[ HAUPT ]", "[ ACCUEIL ]", "[ الرئيسية ]" } },
     { "TAB_CHEATS", { "[ CHEATS ]", "[ 作弊 ]", "[ 치트 ]", "[ TRUCOS ]", "[ CHEATS ]", "[ TRICHE ]", "[ التعديلات والشفرات ]" } },
     { "TAB_SPAWNER", { "[ SPAWNER ]", "[ 生成器 ]", "[ 소환기 ]", "[ GENERADOR ]", "[ SPAWNER ]", "[ SPAWNER ]", "[ الاستدعاء ]" } },
@@ -29,6 +33,14 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "TAB_LOGS", { "[ LOGS ]", "[ 日志 ]", "[ 로그 ]", "[ REGISTROS ]", "[ PROTOKOLL ]", "[ JOURNAUX ]", "[ السجلات ]" } },
 
     // Tab Headlines & Subtitles
+    { "HL_TAB_PLAYER", { "MONARCH & PLAYER POWERS", "君主与玩家特权", "군주 및 플레이어 능력", "MONARCA Y PODERES", "MONARCH & SPIELERKRÄFTE", "MONARQUE ET POUVOIRS", "الحاكم وقدرات اللاعب" } },
+    { "SUB_TAB_PLAYER", { "God mode, movement speed, quick teleportation, and divine weapons", "无敌状态、移动速度、快捷传送与神圣武器", "무적, 이동 속도, 빠른 순간이동 및 신성 무기", "Modo dios, velocidad, teletransporte rápido y armas divinas", "Gottmodus, Geschwindigkeit, Schnellreise und göttliche Waffen", "Mode dieu, vitesse, téléportation rapide et armes divines", "الحصانة، سرعة الحركة، التنقل السريع، والأسلحة الإلهية" } },
+    { "HL_TAB_ECONOMY", { "ROYAL TREASURY & ECONOMY", "王冠金库与经济", "왕실 금고 및 경제", "TESORO REAL Y ECONOMÍA", "SCHATZKAMMER & WIRTSCHAFT", "TRÉSOR ROYAL ET ÉCONOMIE", "خزينة التاج والاقتصاد" } },
+    { "SUB_TAB_ECONOMY", { "Coins, gems, bag capacity, farm output, and banker vault automation", "金币、宝石、钱包容量、农场产出与银行金库自动化", "동전, 보석, 주머니 용량, 농장 수확 및 은행 금고 자동화", "Monedas, gemas, bolsa, producción agrícola y bóveda bancaria", "Münzen, Edelsteine, Beutel, Farmertrag und Bank-Automatisierung", "Pièces, gemmes, bourse, récoltes et automatisation bancaire", "العملات، الجواهر، سعة الكيس، إنتاج المزارع، وأتمتة البنك" } },
+    { "HL_TAB_ARMY", { "ARMY, UNITS & SIEGE", "军队、兵种与攻城重器", "군대, 병종 및 공성 무기", "EJÉRCITO, UNIDADES Y ASEDIO", "ARMEE, EINHEITEN & BELAGERUNG", "ARMÉE, UNITÉS ET SIÈGE", "الجيش والوحدات وأسلحة الحصار" } },
+    { "SUB_TAB_ARMY", { "Combat actions, tool drops, squad rally, unit buffs, and siege engines", "战斗指令、工具投放、部队集结、兵种强化与攻城器械", "전투 명령, 도구 드롭, 부대 집결, 병종 버프 및 공성 병기", "Combate, herramientas, reagrupación, mejoras de tropas y asedio", "Kampfaktionen, Werkzeuge, Truppen-Buffs und Belagerungswaffen", "Combat, outils, ralliement, buffs d'unités et engins de siège", "أوامر القتال، إسقاط الأدوات، تقوية الوحدات، وأسلحة الحصار" } },
+    { "HL_TAB_KINGDOM", { "KINGDOM, WORLD & BUILDERS", "王国建设、世界与工匠", "왕국, 월드 및 건설", "REINO, MUNDO Y CONSTRUCCIÓN", "KÖNIGREICH, WELT & BAU", "ROYAUME, MONDE ET CONSTRUCTION", "المملكة والعالم والبناء" } },
+    { "SUB_TAB_KINGDOM", { "Time, weather, seasons, castle & tech unlocks, builders, forest, and wildlife", "时间、天气、季节、城堡科技、工匠建筑、森林与野生动物", "시간, 날씨, 계절, 성/테크 해금, 일꾼, 숲 및 야생동물", "Tiempo, clima, estaciones, tecnología, constructores, bosques y fauna", "Zeit, Wetter, Jahreszeiten, Technologie, Arbeiter, Wald & Tierwelt", "Temps, météo, saisons, technologies, bâtisseurs, forêt et faune", "الوقت والطقس والفصول، تقنيات المملكة، البناؤون، الغابات والحياة البرية" } },
     { "HL_TAB_MAIN", { "ROYAL ESSENTIALS", "皇家核心与基础", "왕실 기본 관리", "ESENCIALES REALES", "KÖNIGLICHE GRUNDLAGEN", "ESSENTIELS ROYAUX", "الأساسيات الملكية" } },
     { "SUB_TAB_MAIN", { "Crown treasury, monarch attributes, and core interface modules", "王冠金库、君主属性与核心界面模块", "왕실 금고, 군주 속성 및 핵심 인터페이스 모듈", "Tesoro real, atributos del monarca y módulos centrales", "Königliche Schatzkammer, Monarchen-Attribute und Kernmodule", "Trésor royal, attributs du monarque et modules principaux", "خزينة التاج، خصائص الحاكم، وعناصر الواجهة الأساسية" } },
     { "HL_TAB_CHEATS", { "ROYAL SOVEREIGNTY & CHEATS", "至高王权与作弊", "왕권 강화 및 치트", "SOBERANÍA REAL Y TRUCOS", "KÖNIGLICHE SOUVERÄNITÄT & CHEATS", "SOUVERAINETÉ ROYALE ET TRICHE", "السيادة الملكية والتعديلات" } },
@@ -50,7 +62,7 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "MENU_TITLE", { "KINGDOM ENHANCED", "王国增强", "킹덤 인핸스드", "REINO MEJORADO", "KINGDOM ENHANCED", "ROYAUME AMÉLIORÉ", "KINGDOM ENHANCED" } },
     { "SEC_ESSENTIALS", { "QUICK ESSENTIALS", "快捷核心", "빠른 기본 기능", "ESENCIALES RÁPIDOS", "SCHNELLE FUNKTIONEN", "ESSENTIELS RAPIDES", "إجراءات سريعة" } },
     { "SEC_HOTKEYS", { "ACTIVE HOTKEYS", "生效快捷键", "활성 단축키", "ATAJOS ACTIVOS", "TASTATURKÜRZEL", "RACCOURCIS ACTIFS", "المفاتيح السريعة النشطة" } },
-    { "SEC_INVINCIBLE", { "INVINCIBILITY & STATUS", "无敌与状态", "무적 및 상태", "INVENCIBILIDAD Y ESTADO", "UNVERWUNDBARKEIT & STATUS", "INVINCIBILITÉ ET STATUT", "الحصان والحالة" } },
+    { "SEC_INVINCIBLE", { "SURVIVAL & COOLDOWNS", "生存与冷却", "생존 및 쿨다운", "SUPERVIVENCIA Y ENFRIAMIENTOS", "ÜBERLEBEN & ABKLINGZEITEN", "SURVIE ET RECHARGEMENTS", "الحصانة ووقت الانتظار" } },
     { "SEC_MOVEMENT", { "MOVEMENT & SCALING", "移动与缩放", "이동 및 크기", "MOVIMIENTO Y ESCALA", "BEWEGUNG & SKALIERUNG", "DÉPLACEMENT & ÉCHELLE", "الحركة والتحجيم" } },
     { "SEC_ARTEMIS", { "ARTEMIS BOW", "阿尔忒弥斯之弓", "아르테미스의 활", "ARCO DE ARTEMISA", "ARTEMIS-BOGEN", "ARC D'ARTÉMIS", "قوس أرتميس" } },
     { "SEC_DIVINE_WEAPONS", { "DIVINE ARTIFACTS & SPECIAL WEAPONS", "神圣神兵与特殊神器", "신성 무기 및 전설 유물", "ARMAS DIVINAS Y ARTEFACTOS", "GÖTTLICHE WAFFEN & ARTEFAKTE", "ARMES DIVINES ET ARTEFACTS", "الأسلحة الإلهية والآثار الخاصة" } },
@@ -80,7 +92,9 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "SEC_SPAWN_GREED", { "SPAWN GREED ENEMIES", "生成贪婪敌人", "그리드 적 소환", "GENERAR ENEMIGOS GREED", "GREED-FEINDE SPAWNEN", "GÉNÉRER DES ENNEMIS GREED", "استدعاء وحوش الطمع" } },
     { "SEC_TIME_SEASON", { "TIME, WEATHER & SEASONS", "时间、天气与季节", "시간, 날씨 및 계절", "TIEMPO, CLIMA Y ESTACIONES", "ZEIT, WETTER & JAHRESZEITEN", "TEMPS, MÉTÉO ET SAISONS", "الوقت والطقس والفصول" } },
     { "SEC_TECH_KINGDOM", { "KINGDOM & TECHNOLOGY", "王国建设与科技", "왕국 및 테크", "REINO Y TECNOLOGÍA", "KÖNIGREICH & TECHNOLOGIE", "ROYAUME & TECHNOLOGIE", "المملكة والتكنولوجيا" } },
-    { "SEC_WORLD_BUFF", { "WORLD BUFFS & DEFENSES", "世界增益与防御", "월드 버프 및 방어", "MEJORAS DE MUNDO Y DEFENSA", "WELT-BUFFS & VERTEIDIGUNG", "BUFFS DU MONDE & DÉFENSE", "تحسينات العالم والدفاعات" } },
+    { "SEC_WORLD_BUFF", { "UNIT BUFFS & ARCHERY", "兵种增益与弓箭", "유닛 버프 및 궁술", "MEJORAS DE UNIDADES Y ARQUERÍA", "EINHEITEN-BUFFS & BOGENSCHIESSEN", "BUFFS D'UNITÉS ET ARCHERIE", "تقوية الوحدات والرماية" } },
+    { "SEC_DROP_TOOLS", { "DROP TOOLS & WEAPONS", "投放工具与武器", "도구 및 무기 드롭", "SOLTAR HERRAMIENTAS Y ARMAS", "WERKZEUGE & WAFFEN ABWERFEN", "LÂCHER OUTILS ET ARMES", "إسقاط الأدوات والأسلحة" } },
+    { "SEC_POP_WILDLIFE", { "POPULATION & WILDLIFE", "人口与野生动物", "인구 및 야생동물", "POBLACIÓN Y FAUNA", "BEVÖLKERUNG & TIERWELT", "POPULATION ET FAUNE", "السكان والحياة البرية" } },
     { "SEC_SIEGE_WEAPONS", { "SIEGE WEAPONRY (BALLISTA & CATAPULT)", "攻城重器 (弩炮与投石车)", "공성 무기 (발리스타 & 투석기)", "ARMAS DE ASEDIO (BALLESTA Y CATAPULTA)", "BELAGERUNGSWAFFEN", "ARMES DE SIÈGE (BALISTE ET CATAPULTE)", "أسلحة الحصار (المنجنيق والعرادة)" } },
     { "SEC_SIEGE", { "SIEGE & RULER BUFFS", "攻城与君主增益", "공성 및 군주 버프", "ASEDIO Y MEJORAS DE GOBERNANTE", "BELAGERUNG & HERRSCHER", "SIÈGE & BUFFS DU SOUVERAIN", "الحصار وتعزيزات الحاكم" } },
     { "SEC_WAVE_SCALING", { "WAVE SCALING & PORTALS", "波次倍率与传送门", "웨이브 배율 및 포털", "ESCALADO DE OLEADAS Y PORTALES", "WELLEN-SKALIERUNG & PORTALE", "ÉCHELLE DES VAGUES & PORTAILS", "مقياس الموجات والبوابات" } },

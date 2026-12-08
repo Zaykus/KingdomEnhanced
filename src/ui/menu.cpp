@@ -25,17 +25,6 @@
 #include <string>
 #include <vector>
 
-#if KE_ENABLE_MUSIC_HUB
-static constexpr int TAB_IDX_MUSIC    = 6;
-static constexpr int TAB_IDX_SETTINGS = 7;
-static constexpr int TAB_IDX_LOGS     = 8;
-static constexpr int TAB_COUNT        = 9;
-#else
-static constexpr int TAB_IDX_SETTINGS = 6;
-static constexpr int TAB_IDX_LOGS     = 7;
-static constexpr int TAB_COUNT        = 8;
-#endif
-
 static int s_activeTab = 0;
 
 int GetActiveTab() {
@@ -653,10 +642,11 @@ void RenderModMenu() {
         ImGui::Spacing();
 
         const char* tabKeys[] = {
-            "TAB_MAIN",
-            "TAB_CHEATS",
+            "TAB_PLAYER",
+            "TAB_ECONOMY",
+            "TAB_ARMY",
+            "TAB_KINGDOM",
             "TAB_SPAWNER",
-            "TAB_LAB",
             "TAB_HARD",
             "TAB_MONITOR",
 #if KE_ENABLE_MUSIC_HUB
@@ -714,103 +704,16 @@ void RenderModMenu() {
         auto RenderContent = [&](float childW) {
         ImGui::BeginChild("MenuContent", ImVec2(childW, 0), true);
 
-        // ── TAB 0: MAIN ──────────────────────────────────────────────────
-        if (s_activeTab == 0) {
-            DrawTabHeadline(TR("HL_TAB_MAIN"), TR("SUB_TAB_MAIN"));
-
-            DrawSectionHeader(TR("SEC_ESSENTIALS"));
-            DrawEconomyResourceGrid("MainEss");
+        // ── TAB 0: PLAYER ────────────────────────────────────────────────
+        if (s_activeTab == TAB_IDX_PLAYER) {
+            DrawTabHeadline(TR("HL_TAB_PLAYER"), TR("SUB_TAB_PLAYER"));
 
             DrawSectionHeader(TR("SEC_INVINCIBLE"));
-            if (BeginGrid("MainInv", 2)) {
+            if (BeginGrid("PlayerSurv", 2)) {
                 GridCell(0, 2);
                 if (CheckboxSaved(TR("CHK_GOD_MODE"), &g_config.godMode)) {
                     SaveConfig();
                     ToastToggle("CHK_GOD_MODE", g_config.godMode);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_INF_STAMINA"), &g_config.infiniteStamina)) {
-                    SaveConfig();
-                    ToastToggle("CHK_INF_STAMINA", g_config.infiniteStamina);
-                }
-                ImGui::EndTable();
-            }
-
-            DrawSectionHeader(TR("SEC_MOVEMENT"));
-            SliderFloatSaved(TR("SLD_TRAVEL_SPEED"), &g_config.speedMultiplier, 0.5f, 10.0f, "%.1fx", 1.0f);
-            SliderFloatSaved(TR("SLD_GAME_SPEED"), &g_config.gameSpeed, 0.25f, 3.0f, "%.2fx", 1.0f);
-            SliderFloatSaved(TR("SLD_PLAYER_SCALE"), &g_config.playerSize, 0.2f, 3.0f, "%.2fx", 1.0f);
-            if (CheckboxSaved(TR("CHK_AUTO_GALLOP"), &g_config.autoGallop)) {
-                LogAction("Movement", LogType::Action, "Auto-Gallop While Moving %s", g_config.autoGallop ? "ON" : "OFF");
-                ToastToggle("CHK_AUTO_GALLOP", g_config.autoGallop);
-                SaveConfig();
-            }
-
-            DrawSectionHeader(TR("SEC_MODULES"));
-            if (BeginGrid("MainMod", 2)) {
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_STAMINA_BAR"), &g_config.enableStaminaBar)) {
-                    SaveConfig();
-                    ToastToggle("CHK_STAMINA_BAR", g_config.enableStaminaBar);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_MINIMAP"), &g_config.enableMinimap)) {
-                    SaveConfig();
-                    ToastToggle("CHK_MINIMAP", g_config.enableMinimap);
-                }
-
-                extern bool g_mapFull;
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_MAP_REVEAL"), &g_mapFull)) {
-                    ToastToggle("CHK_MAP_REVEAL", g_mapFull);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_TOP_BAR_HUD"), &g_config.showTopBarHud)) {
-                    SaveConfig();
-                    ToastToggle("CHK_TOP_BAR_HUD", g_config.showTopBarHud);
-                }
-                ImGui::EndTable();
-            }
-
-            ImGui::Spacing();
-            std::string stamStyleStr = TR_FMT("LBL_STAM_STYLE", GetStaminaStyleRawName());
-            std::string stamPosStr = TR_FMT("LBL_STAM_POS", GetStaminaPositionRawName());
-            if (BeginGrid("MainStam", 2)) {
-                GridCell(0, 2);
-                if (ImGui::Button(stamStyleStr.c_str(), ImVec2(-FLT_MIN, 30))) {
-                    CycleStaminaBarStyle();
-                }
-                GridCell(1, 2);
-                if (ImGui::Button(stamPosStr.c_str(), ImVec2(-FLT_MIN, 30))) {
-                    CycleStaminaBarPosition();
-                }
-                ImGui::EndTable();
-            }
-
-            DrawSectionHeader(TR("SEC_DISPLAY"));
-            DrawAlignedTextPlain(TR("TXT_DISPLAY_HINT"));
-            SliderFloatSaved(TR("SLD_UI_SCALE"), &g_config.uiScale, 1.0f, 2.5f, "%.2fx", 1.0f);
-            SliderFloatSaved(TR("SLD_FONT_SCALE"), &g_config.fontScale, 0.75f, 2.0f, "%.2fx", 1.0f);
-            if (BeginGrid("MainPresets", 4)) {
-                GridCell(0, 4); if (ImGui::Button("1080p (1.0x)",    ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.0f; SaveConfig(); }
-                GridCell(1, 4); if (ImGui::Button("1440p (1.3x)",    ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.3f; SaveConfig(); }
-                GridCell(2, 4); if (ImGui::Button("4K (1.8x)",       ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.8f; SaveConfig(); }
-                GridCell(3, 4); if (ImGui::Button("4K Large (2.2x)", ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 2.2f; SaveConfig(); }
-                ImGui::EndTable();
-            }
-        }
-
-        // ── TAB 1: CHEATS ────────────────────────────────────────────────
-        else if (s_activeTab == 1) {
-            DrawTabHeadline(TR("HL_TAB_CHEATS"), TR("SUB_TAB_CHEATS"));
-
-            DrawSectionHeader(TR("SEC_INVINCIBLE"));
-            if (BeginGrid("CheatInv", 2)) {
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_INVINCIBLE_ARMY"), &g_config.invincibleArmy)) {
-                    LogAction("Cheat", LogType::Action, "Invincible Army toggled %s", g_config.invincibleArmy ? "ON" : "OFF");
-                    ToastToggle("CHK_INVINCIBLE_ARMY", g_config.invincibleArmy);
-                    SaveConfig();
                 }
                 GridCell(1, 2);
                 if (CheckboxSaved(TR("CHK_INF_STAMINA"), &g_config.infiniteStamina)) {
@@ -830,7 +733,23 @@ void RenderModMenu() {
                     ToastToggle("CHK_MOUNT_NO_CD", g_config.mountNoCooldown);
                     SaveConfig();
                 }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_CHARGE_DMG"), &g_config.chargeDmgBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_CHARGE_DMG", g_config.chargeDmgBoost);
+                }
                 ImGui::EndTable();
+            }
+            SliderFloatSaved(TR("SLD_AURA_DUR"), &g_config.buffAuraDuration, 1.0f, 10.0f, "%.1fx");
+
+            DrawSectionHeader(TR("SEC_MOVEMENT"));
+            SliderFloatSaved(TR("SLD_TRAVEL_SPEED"), &g_config.speedMultiplier, 0.5f, 10.0f, "%.1fx", 1.0f);
+            SliderFloatSaved(TR("SLD_GAME_SPEED"), &g_config.gameSpeed, 0.25f, 3.0f, "%.2fx", 1.0f);
+            SliderFloatSaved(TR("SLD_PLAYER_SCALE"), &g_config.playerSize, 0.2f, 3.0f, "%.2fx", 1.0f);
+            if (CheckboxSaved(TR("CHK_AUTO_GALLOP"), &g_config.autoGallop)) {
+                LogAction("Movement", LogType::Action, "Auto-Gallop While Moving %s", g_config.autoGallop ? "ON" : "OFF");
+                ToastToggle("CHK_AUTO_GALLOP", g_config.autoGallop);
+                SaveConfig();
             }
 
             DrawSectionHeader(TR("SEC_QUICK_TELEPORT"));
@@ -979,11 +898,17 @@ void RenderModMenu() {
                 g_config.raDamage != prevRaDmg || g_config.raCooldown != prevRaCooldown) {
                 RefreshRaSettings();
             }
+        }
+
+        // ── TAB 1: ECONOMY ───────────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_ECONOMY) {
+            DrawTabHeadline(TR("HL_TAB_ECONOMY"), TR("SUB_TAB_ECONOMY"));
+
+            DrawSectionHeader(TR("SEC_ESSENTIALS"));
+            DrawEconomyResourceGrid("EconEss");
 
             DrawSectionHeader(TR("SEC_ECONOMY"));
-            DrawEconomyResourceGrid("CheatEss");
-
-            if (BeginGrid("CheatBag", 2)) {
+            if (BeginGrid("EconBag", 2)) {
                 GridCell(0, 2);
                 if (CheckboxSaved(TR("CHK_BIG_BAG"), &g_config.bigBag)) {
                     SaveConfig();
@@ -1004,11 +929,22 @@ void RenderModMenu() {
                         QueueAction([]() { RefreshWalletCapacity(); });
                     }
                 }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_ONE_COIN_EVERYTHING"), &g_config.oneCoinEverything)) {
+                    LogAction("Cheat", LogType::Action, "1 Coin Everything %s", g_config.oneCoinEverything ? "ON" : "OFF");
+                    ToastToggle("CHK_ONE_COIN_EVERYTHING", g_config.oneCoinEverything);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_BUOYANT"), &g_config.coinsStayDry)) {
+                    SaveConfig();
+                    ToastToggle("CHK_BUOYANT", g_config.coinsStayDry);
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_FARM_OUTPUT"), &g_config.farmOutputBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_FARM_OUTPUT", g_config.farmOutputBoost);
+                }
                 ImGui::EndTable();
-            }
-            if (CheckboxSaved(TR("CHK_ONE_COIN_EVERYTHING"), &g_config.oneCoinEverything)) {
-                LogAction("Cheat", LogType::Action, "1 Coin Everything %s", g_config.oneCoinEverything ? "ON" : "OFF");
-                ToastToggle("CHK_ONE_COIN_EVERYTHING", g_config.oneCoinEverything);
             }
             ImGui::Spacing();
             SliderFloatSaved(TR("SLD_COIN_INCOME"), &g_config.coinIncomeMult, 0.5f, 4.0f, "%.2fx", 1.0f);
@@ -1048,8 +984,19 @@ void RenderModMenu() {
                 ImGui::EndTable();
             }
             if (!bankUnlocked) ImGui::EndDisabled();
+        }
+
+        // ── TAB 2: ARMY & SIEGE ──────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_ARMY) {
+            DrawTabHeadline(TR("HL_TAB_ARMY"), TR("SUB_TAB_ARMY"));
 
             DrawSectionHeader(TR("SEC_MILITARY"));
+            if (CheckboxSaved(TR("CHK_INVINCIBLE_ARMY"), &g_config.invincibleArmy)) {
+                LogAction("Cheat", LogType::Action, "Invincible Army toggled %s", g_config.invincibleArmy ? "ON" : "OFF");
+                ToastToggle("CHK_INVINCIBLE_ARMY", g_config.invincibleArmy);
+                SaveConfig();
+            }
+            ImGui::Spacing();
             if (BeginGrid("MilBtns", 4)) {
                 GridCell(0, 4); if (ImGui::Button(TR("BTN_KILL_ENEMIES"),     ImVec2(-FLT_MIN, 32))) KillAllEnemies();
                 GridCell(1, 4); if (ImGui::Button(TR("BTN_DESTROY_PORTALS"),  ImVec2(-FLT_MIN, 32))) DestroyAllPortals();
@@ -1058,7 +1005,8 @@ void RenderModMenu() {
                 ImGui::EndTable();
             }
 
-            activeBiome = GetActiveBiomeIndex(); // 0=Medieval, 1=Shogun, 2=Deadlands, 3/4=Norse, 5=Olympus, 6=Pharaoh Lands
+            DrawSectionHeader(TR("SEC_DROP_TOOLS"));
+            int activeBiome = GetActiveBiomeIndex(); // 0=Medieval, 1=Shogun, 2=Deadlands, 3/4=Norse, 5=Olympus, 6=Pharaoh Lands
             bool shieldValid  = (activeBiome == 3 || activeBiome == 4);
             bool pikeValid    = (activeBiome == 0 || activeBiome == 2 || activeBiome == 5 || activeBiome == 6);
             bool katanaValid  = (activeBiome == 1);
@@ -1130,6 +1078,182 @@ void RenderModMenu() {
                 ImGui::EndTable();
             }
 
+            DrawSectionHeader(TR("SEC_WORLD_BUFF"));
+            if (CheckboxSaved(TR("CHK_FIRE_ARROWS"), &g_config.archerFireArrows)) {
+                SaveConfig();
+                ToastToggle("CHK_FIRE_ARROWS", g_config.archerFireArrows);
+            }
+            ImGui::Spacing();
+
+            if (CheckboxSaved(TR("CHK_ARCHER_BOOST"), &g_config.archerFireBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_ARCHER_BOOST", g_config.archerFireBoost);
+            }
+            if (g_config.archerFireBoost) {
+                SliderFloatSaved(TR("SLD_ARCHER_FIRE_RATE"), &g_config.archerFireRate, 1.0f, 5.0f, "%.1fx", 1.6f);
+            }
+
+            if (CheckboxSaved(TR("CHK_TOWER_BOOST"), &g_config.towerFireBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_TOWER_BOOST", g_config.towerFireBoost);
+            }
+            if (g_config.towerFireBoost) {
+                SliderFloatSaved(TR("SLD_TOWER_FIRE_RATE"), &g_config.towerFireRate, 1.0f, 5.0f, "%.1fx", 2.0f);
+            }
+            ImGui::Spacing();
+
+            if (BeginGrid("ArmyUnitBuffs", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_ELITE_KNIGHTS"), &g_config.eliteKnights)) {
+                    SaveConfig();
+                    ToastToggle("CHK_ELITE_KNIGHTS", g_config.eliteKnights);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_BERSERKER_RAGE"), &g_config.berserkerRage)) {
+                    SaveConfig();
+                    ToastToggle("CHK_BERSERKER_RAGE", g_config.berserkerRage);
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_NINJA_SPEED"), &g_config.ninjaSpeedBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_NINJA_SPEED", g_config.ninjaSpeedBoost);
+                }
+                ImGui::EndTable();
+            }
+            if (g_config.eliteKnights) {
+                SliderIntSaved(TR("SLD_KNIGHT_ARCHERS"), &g_config.knightMaxArchers, 4, 20, 10);
+                SliderIntSaved(TR("SLD_KNIGHT_COINS"),   &g_config.knightCoinCapacity, 5, 50, 24);
+                SliderIntSaved(TR("SLD_KNIGHT_HP"),      &g_config.knightShieldHp, 5, 50, 24);
+            }
+
+            DrawSectionHeader(TR("SEC_SIEGE_WEAPONS"));
+            if (CheckboxSaved(TR("CHK_BALLISTA_BOOST"), &g_config.ballistaBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_BALLISTA_BOOST", g_config.ballistaBoost);
+            }
+            SliderFloatSaved(TR("SLD_BALLISTA_RELOAD"), &g_config.ballistaReloadMult, 0.001f, 2.0f, "%.3fx");
+            SliderFloatSaved(TR("SLD_BALLISTA_SPEED"), &g_config.ballistaFlightMult, 1.0f, 5.0f, "%.1fx");
+
+            ImGui::Spacing();
+            if (CheckboxSaved(TR("CHK_CATAPULT_BOOST"), &g_config.catapultBoost)) {
+                SaveConfig();
+                ToastToggle("CHK_CATAPULT_BOOST", g_config.catapultBoost);
+            }
+            SliderFloatSaved(TR("SLD_CATAPULT_RELOAD"), &g_config.catapultReloadMult, 0.001f, 2.0f, "%.3fx");
+            SliderFloatSaved(TR("SLD_CATAPULT_SPEED"), &g_config.catapultFlightMult, 1.0f, 5.0f, "%.1fx");
+            if (CheckboxSaved(TR("CHK_CATAPULT_FIRE_BARRELS"), &g_config.catapultFireBarrels)) {
+                LogAction("Catapult", LogType::Action, "Catapult Fire Barrels Mode %s", g_config.catapultFireBarrels ? "ON" : "OFF");
+                ToastToggle("CHK_CATAPULT_FIRE_BARRELS", g_config.catapultFireBarrels);
+                SaveConfig();
+            }
+            if (ImGui::Button(TR("BTN_STOCK_FIRE_BARRELS"), ImVec2(240.0f * scale, 30.0f * scale))) {
+                StockCatapultBarrels(5);
+            }
+
+            DrawSectionHeader(TR("SEC_SPACE_BOULDER"));
+            if (IsRTL()) {
+                float bW = 240.0f;
+                float bAvail = ImGui::GetContentRegionAvail().x;
+                if (bAvail > bW) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + bAvail - bW);
+            }
+            if (ImGui::Button(TR("BTN_LAUNCH_BOULDER"), ImVec2(240, 32))) {
+                LaunchBoulder();
+            }
+            SliderFloatSaved(TR("SLD_SPACE_BOULDER_SPEED"), &g_config.spaceBoulderSpeed, 5.0f, 60.0f, "%.1f");
+        }
+
+        // ── TAB 3: KINGDOM & WORLD ───────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_KINGDOM) {
+            DrawTabHeadline(TR("HL_TAB_KINGDOM"), TR("SUB_TAB_KINGDOM"));
+
+            // SECTION 1: TIME, WEATHER & SEASONS
+            DrawSectionHeader(TR("SEC_TIME_SEASON"));
+            float contentW = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
+            float seasonBtnW = (contentW - 32.0f) / 4.0f;
+            if (seasonBtnW < 90.0f) seasonBtnW = 90.0f;
+
+            if (ImGui::Button(TR("SEASON_SPRING"), ImVec2(seasonBtnW, 32))) SetSeason(0);
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("SEASON_SUMMER"), ImVec2(seasonBtnW, 32))) SetSeason(1);
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("SEASON_AUTUMN"), ImVec2(seasonBtnW, 32))) SetSeason(2);
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("SEASON_WINTER"), ImVec2(seasonBtnW, 32))) SetSeason(3);
+
+            ImGui::Spacing();
+            if (ImGui::Button(TR("WEATHER_CLEAR"), ImVec2(seasonBtnW, 32))) { SetWeather(1); g_config.clearWeather = true; SaveConfig(); }
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("WEATHER_RAIN"), ImVec2(seasonBtnW, 32))) { SetWeather(2); g_config.clearWeather = false; SaveConfig(); }
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("WEATHER_STORM"), ImVec2(seasonBtnW, 32))) { SetWeather(3); g_config.clearWeather = false; SaveConfig(); }
+            ResponsiveSameLine(seasonBtnW);
+            if (ImGui::Button(TR("WEATHER_FOG"), ImVec2(seasonBtnW, 32))) { SetWeather(4); g_config.clearWeather = false; SaveConfig(); }
+
+            ImGui::Spacing();
+            if (BeginGrid("LabTime", 2)) {
+                GridCell(0, 2);
+                if (ImGui::Button(TR("BTN_SKIP_PHASE"), ImVec2(-FLT_MIN, 32))) SkipTimePhase();
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_INST_DAY"), &g_config.instantDaySkip)) {
+                    SaveConfig();
+                    ToastToggle("CHK_INST_DAY", g_config.instantDaySkip);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_LOCK_SUMMER"), &g_config.lockSummer)) {
+                    SaveConfig();
+                    ToastToggle("CHK_LOCK_SUMMER", g_config.lockSummer);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_CLEAR_WEATHER"), &g_config.clearWeather)) {
+                    if (g_config.clearWeather) SetWeather(1);
+                    SaveConfig();
+                    ToastToggle("CHK_CLEAR_WEATHER", g_config.clearWeather);
+                }
+
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_DISABLE_BLOOD"), &g_config.bloodMoonDisabled)) {
+                    SetBloodMoon(g_config.bloodMoonDisabled);
+                    SaveConfig();
+                    ToastToggle("CHK_DISABLE_BLOOD", g_config.bloodMoonDisabled);
+                }
+                ImGui::EndTable();
+            }
+
+            // SECTION 2: KINGDOM, WALLS & TECHNOLOGY
+            DrawSectionHeader(TR("SEC_TECH_KINGDOM"));
+            if (BeginGrid("KingdomBtns", 3)) {
+                GridCell(0, 3); if (ImGui::Button(TR("BTN_UPGRADE_CASTLE"), ImVec2(-FLT_MIN, 32))) InstantCastleUpgrade();
+                GridCell(1, 3); if (ImGui::Button(TR("BTN_REPAIR_WALLS"),   ImVec2(-FLT_MIN, 32))) RepairAllWalls();
+                GridCell(2, 3); if (ImGui::Button(TR("BTN_COMPLETE_BOAT"),  ImVec2(-FLT_MIN, 32))) CompleteAndLaunchBoat();
+                ImGui::EndTable();
+            }
+
+            ImGui::Spacing();
+            MonitorSnapshot labSnap = GetMonitorSnapshotCopy();
+            if (BeginGrid("LabTech", 2)) {
+                bool stoneUnlocked = labSnap.stoneUnlocked;
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_UNLOCK_STONE"), &stoneUnlocked)) {
+                    SetStoneTechUnlocked(stoneUnlocked);
+                    ToastToggle("CHK_UNLOCK_STONE", stoneUnlocked);
+                }
+                bool ironUnlocked = labSnap.ironUnlocked;
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_UNLOCK_IRON"), &ironUnlocked)) {
+                    SetIronTechUnlocked(ironUnlocked);
+                    ToastToggle("CHK_UNLOCK_IRON", ironUnlocked);
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_REPAIR_WALLS"), &g_config.indestructibleWalls)) {
+                    if (g_config.indestructibleWalls) ApplyIndestructibleWalls();
+                    SaveConfig();
+                    ToastToggle("CHK_REPAIR_WALLS", g_config.indestructibleWalls);
+                }
+                ImGui::EndTable();
+            }
+
+            // SECTION 3: CONSTRUCTION, BUILDERS & FOREST
             DrawSectionHeader(TR("SEC_BUILDERS"));
             if (BeginGrid("BuilderChks", 2)) {
                 GridCell(0, 2);
@@ -1143,12 +1267,6 @@ void RenderModMenu() {
                     SaveConfig();
                     ToastToggle("CHK_HYPER_BUILDERS", g_config.hyperBuilders);
                     QueueAction([]() { UpdateBuilderBuffs(); });
-                }
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_LARGE_CAMPS"), &g_config.largerCamps)) {
-                    g_config.campMaxVagrants = g_config.largerCamps ? (g_config.campMaxVagrants < 6 ? 6 : g_config.campMaxVagrants) : 2;
-                    SaveConfig();
-                    ToastToggle("CHK_LARGE_CAMPS", g_config.largerCamps);
                 }
                 ImGui::EndTable();
             }
@@ -1168,10 +1286,62 @@ void RenderModMenu() {
                     ImGui::SetTooltip("%s", TR("TIP_BUILD_SPEED_LOCKED"));
                 }
             }
+
+            ImGui::Spacing();
+            if (BeginGrid("ForestBtns", 2)) {
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
+                GridCell(1, 2); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
+                ImGui::EndTable();
+            }
+            if (BeginGrid("ForestChks", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_CHOP_TREES"), &g_config.autoChopTrees)) {
+                    QueueAction([]() { SetAutoChopTrees(g_config.autoChopTrees); });
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_CHOP_TREES", g_config.autoChopTrees);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_PROTECT_CAMPS"), &g_config.protectCampsWhenClearing)) {
+                    SaveConfig();
+                    ToastToggle("CHK_PROTECT_CAMPS", g_config.protectCampsWhenClearing);
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_PROTECT_MERCHANT"), &g_config.protectMerchantCamp)) {
+                    SaveConfig();
+                    ToastToggle("CHK_PROTECT_MERCHANT", g_config.protectMerchantCamp);
+                }
+                ImGui::EndTable();
+            }
+
+            // SECTION 4: POPULATION & WILDLIFE
+            DrawSectionHeader(TR("SEC_POP_WILDLIFE"));
+            if (BeginGrid("PopChks", 2)) {
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_LARGE_CAMPS"), &g_config.largerCamps)) {
+                    g_config.campMaxVagrants = g_config.largerCamps ? (g_config.campMaxVagrants < 6 ? 6 : g_config.campMaxVagrants) : 2;
+                    SaveConfig();
+                    ToastToggle("CHK_LARGE_CAMPS", g_config.largerCamps);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_HOUSING"), &g_config.rapidCitizenHousing)) {
+                    SaveConfig();
+                    ToastToggle("CHK_HOUSING", g_config.rapidCitizenHousing);
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_ANIMAL_BOOST"), &g_config.animalSpawnBoost)) {
+                    SaveConfig();
+                    ToastToggle("CHK_ANIMAL_BOOST", g_config.animalSpawnBoost);
+                }
+                ImGui::EndTable();
+            }
+            ImGui::Spacing();
+            SliderIntSaved(TR("SLD_RECRUIT_CAP"), &g_config.recruitCap, 0, 50, 0);
+            SliderIntSaved(TR("SLD_CAMP_MAX_VAGRANTS"), &g_config.campMaxVagrants, 2, 20, 2);
+            SliderFloatSaved(TR("SLD_CAMP_SPAWN_RATE"), &g_config.campSpawnRateMult, 0.2f, 10.0f, "%.1fx", 1.0f);
         }
 
-        // ── TAB 2: SPAWNER ───────────────────────────────────────────────
-        else if (s_activeTab == 2) {
+        // ── TAB 4: SPAWNER ───────────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_SPAWNER) {
             DrawTabHeadline(TR("HL_TAB_SPAWNER"), TR("SUB_TAB_SPAWNER"));
 
             DrawSectionHeader(TR("SEC_SPAWN_PARAMS"));
@@ -1356,241 +1526,8 @@ void RenderModMenu() {
             }
         }
 
-        // ── TAB 3: LAB ───────────────────────────────────────────────────
-        else if (s_activeTab == 3) {
-            DrawTabHeadline(TR("HL_TAB_LAB"), TR("SUB_TAB_LAB"));
-
-            // SECTION 1: TIME, WEATHER & SEASONS
-            DrawSectionHeader(TR("SEC_TIME_SEASON"));
-            float contentW = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
-            float seasonBtnW = (contentW - 32.0f) / 4.0f;
-            if (seasonBtnW < 90.0f) seasonBtnW = 90.0f;
-
-            if (ImGui::Button(TR("SEASON_SPRING"), ImVec2(seasonBtnW, 32))) SetSeason(0);
-            ResponsiveSameLine(seasonBtnW);
-            if (ImGui::Button(TR("SEASON_SUMMER"), ImVec2(seasonBtnW, 32))) SetSeason(1);
-            ResponsiveSameLine(seasonBtnW);
-            if (ImGui::Button(TR("SEASON_AUTUMN"), ImVec2(seasonBtnW, 32))) SetSeason(2);
-            ResponsiveSameLine(seasonBtnW);
-            if (ImGui::Button(TR("SEASON_WINTER"), ImVec2(seasonBtnW, 32))) SetSeason(3);
-
-            ImGui::Spacing();
-            if (ImGui::Button(TR("WEATHER_CLEAR"), ImVec2(seasonBtnW, 32))) { SetWeather(1); g_config.clearWeather = true; SaveConfig(); }
-            ResponsiveSameLine(seasonBtnW);
-            if (ImGui::Button(TR("WEATHER_RAIN"), ImVec2(seasonBtnW, 32))) { SetWeather(2); g_config.clearWeather = false; SaveConfig(); }
-            ResponsiveSameLine(seasonBtnW);
-            if (ImGui::Button(TR("WEATHER_STORM"), ImVec2(seasonBtnW, 32))) { SetWeather(3); g_config.clearWeather = false; SaveConfig(); }
-            ResponsiveSameLine(seasonBtnW);
-            if (ImGui::Button(TR("WEATHER_FOG"), ImVec2(seasonBtnW, 32))) { SetWeather(4); g_config.clearWeather = false; SaveConfig(); }
-
-            ImGui::Spacing();
-            if (BeginGrid("LabTime", 2)) {
-                GridCell(0, 2);
-                if (ImGui::Button(TR("BTN_SKIP_PHASE"), ImVec2(-FLT_MIN, 32))) SkipTimePhase();
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_INST_DAY"), &g_config.instantDaySkip)) {
-                    SaveConfig();
-                    ToastToggle("CHK_INST_DAY", g_config.instantDaySkip);
-                }
-
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_LOCK_SUMMER"), &g_config.lockSummer)) {
-                    SaveConfig();
-                    ToastToggle("CHK_LOCK_SUMMER", g_config.lockSummer);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_CLEAR_WEATHER"), &g_config.clearWeather)) {
-                    if (g_config.clearWeather) SetWeather(1);
-                    SaveConfig();
-                    ToastToggle("CHK_CLEAR_WEATHER", g_config.clearWeather);
-                }
-
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_DISABLE_BLOOD"), &g_config.bloodMoonDisabled)) {
-                    SetBloodMoon(g_config.bloodMoonDisabled);
-                    SaveConfig();
-                    ToastToggle("CHK_DISABLE_BLOOD", g_config.bloodMoonDisabled);
-                }
-                ImGui::EndTable();
-            }
-
-            // SECTION 2: KINGDOM & TECHNOLOGY
-            DrawSectionHeader(TR("SEC_TECH_KINGDOM"));
-            if (BeginGrid("LabKingdomBtns", 2)) {
-                GridCell(0, 2); if (ImGui::Button(TR("BTN_UPGRADE_CASTLE"),     ImVec2(-FLT_MIN, 32))) InstantCastleUpgrade();
-                GridCell(1, 2); if (ImGui::Button(TR("BTN_REPAIR_WALLS"),       ImVec2(-FLT_MIN, 32))) RepairAllWalls();
-                GridCell(0, 2); if (ImGui::Button(TR("BTN_COMPLETE_BOAT"),      ImVec2(-FLT_MIN, 32))) CompleteAndLaunchBoat();
-                GridCell(1, 2); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
-                GridCell(0, 2); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_AUTO_CHOP_TREES"), &g_config.autoChopTrees)) {
-                    QueueAction([]() { SetAutoChopTrees(g_config.autoChopTrees); });
-                    SaveConfig();
-                    ToastToggle("CHK_AUTO_CHOP_TREES", g_config.autoChopTrees);
-                }
-                ImGui::EndTable();
-            }
-            if (BeginGrid("LabProtectCamps", 2)) {
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_PROTECT_CAMPS"), &g_config.protectCampsWhenClearing)) {
-                    SaveConfig();
-                    ToastToggle("CHK_PROTECT_CAMPS", g_config.protectCampsWhenClearing);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_PROTECT_MERCHANT"), &g_config.protectMerchantCamp)) {
-                    SaveConfig();
-                    ToastToggle("CHK_PROTECT_MERCHANT", g_config.protectMerchantCamp);
-                }
-                ImGui::EndTable();
-            }
-
-            ImGui::Spacing();
-            MonitorSnapshot labSnap = GetMonitorSnapshotCopy();
-            if (BeginGrid("LabTech", 2)) {
-                bool stoneUnlocked = labSnap.stoneUnlocked;
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_UNLOCK_STONE"), &stoneUnlocked)) {
-                    SetStoneTechUnlocked(stoneUnlocked);
-                    ToastToggle("CHK_UNLOCK_STONE", stoneUnlocked);
-                }
-                bool ironUnlocked = labSnap.ironUnlocked;
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_UNLOCK_IRON"), &ironUnlocked)) {
-                    SetIronTechUnlocked(ironUnlocked);
-                    ToastToggle("CHK_UNLOCK_IRON", ironUnlocked);
-                }
-
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_REPAIR_WALLS"), &g_config.indestructibleWalls)) {
-                    if (g_config.indestructibleWalls) ApplyIndestructibleWalls();
-                    SaveConfig();
-                    ToastToggle("CHK_REPAIR_WALLS", g_config.indestructibleWalls);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_BUOYANT"), &g_config.coinsStayDry)) {
-                    SaveConfig();
-                    ToastToggle("CHK_BUOYANT", g_config.coinsStayDry);
-                }
-
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_HOUSING"), &g_config.rapidCitizenHousing)) {
-                    SaveConfig();
-                    ToastToggle("CHK_HOUSING", g_config.rapidCitizenHousing);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_ANIMAL_BOOST"), &g_config.animalSpawnBoost)) {
-                    SaveConfig();
-                    ToastToggle("CHK_ANIMAL_BOOST", g_config.animalSpawnBoost);
-                }
-                ImGui::EndTable();
-            }
-
-            ImGui::Spacing();
-            SliderIntSaved(TR("SLD_RECRUIT_CAP"), &g_config.recruitCap, 0, 50, 0);
-            SliderIntSaved(TR("SLD_CAMP_MAX_VAGRANTS"), &g_config.campMaxVagrants, 2, 20, 2);
-            SliderFloatSaved(TR("SLD_CAMP_SPAWN_RATE"), &g_config.campSpawnRateMult, 0.2f, 10.0f, "%.1fx", 1.0f);
-
-            // SECTION 3: WORLD BUFFS & DEFENSES
-            DrawSectionHeader(TR("SEC_WORLD_BUFF"));
-            if (CheckboxSaved(TR("CHK_FIRE_ARROWS"), &g_config.archerFireArrows)) {
-                SaveConfig();
-                ToastToggle("CHK_FIRE_ARROWS", g_config.archerFireArrows);
-            }
-            ImGui::Spacing();
-
-            if (CheckboxSaved(TR("CHK_ARCHER_BOOST"), &g_config.archerFireBoost)) {
-                SaveConfig();
-                ToastToggle("CHK_ARCHER_BOOST", g_config.archerFireBoost);
-            }
-            if (g_config.archerFireBoost) {
-                SliderFloatSaved(TR("SLD_ARCHER_FIRE_RATE"), &g_config.archerFireRate, 1.0f, 5.0f, "%.1fx", 1.6f);
-            }
-
-            if (CheckboxSaved(TR("CHK_TOWER_BOOST"), &g_config.towerFireBoost)) {
-                SaveConfig();
-                ToastToggle("CHK_TOWER_BOOST", g_config.towerFireBoost);
-            }
-            if (g_config.towerFireBoost) {
-                SliderFloatSaved(TR("SLD_TOWER_FIRE_RATE"), &g_config.towerFireRate, 1.0f, 5.0f, "%.1fx", 2.0f);
-            }
-            ImGui::Spacing();
-
-            if (BeginGrid("LabUnitBuffs", 2)) {
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_ELITE_KNIGHTS"), &g_config.eliteKnights)) {
-                    SaveConfig();
-                    ToastToggle("CHK_ELITE_KNIGHTS", g_config.eliteKnights);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_BERSERKER_RAGE"), &g_config.berserkerRage)) {
-                    SaveConfig();
-                    ToastToggle("CHK_BERSERKER_RAGE", g_config.berserkerRage);
-                }
-
-                GridCell(0, 2);
-                if (CheckboxSaved(TR("CHK_NINJA_SPEED"), &g_config.ninjaSpeedBoost)) {
-                    SaveConfig();
-                    ToastToggle("CHK_NINJA_SPEED", g_config.ninjaSpeedBoost);
-                }
-                GridCell(1, 2);
-                if (CheckboxSaved(TR("CHK_FARM_OUTPUT"), &g_config.farmOutputBoost)) {
-                    SaveConfig();
-                    ToastToggle("CHK_FARM_OUTPUT", g_config.farmOutputBoost);
-                }
-                ImGui::EndTable();
-            }
-            if (g_config.eliteKnights) {
-                SliderIntSaved(TR("SLD_KNIGHT_ARCHERS"), &g_config.knightMaxArchers, 4, 20, 10);
-                SliderIntSaved(TR("SLD_KNIGHT_COINS"),   &g_config.knightCoinCapacity, 5, 50, 24);
-                SliderIntSaved(TR("SLD_KNIGHT_HP"),      &g_config.knightShieldHp, 5, 50, 24);
-            }
-
-            // SECTION 4: SIEGE WEAPONRY
-            DrawSectionHeader(TR("SEC_SIEGE_WEAPONS"));
-            if (CheckboxSaved(TR("CHK_BALLISTA_BOOST"), &g_config.ballistaBoost)) {
-                SaveConfig();
-                ToastToggle("CHK_BALLISTA_BOOST", g_config.ballistaBoost);
-            }
-            SliderFloatSaved(TR("SLD_BALLISTA_RELOAD"), &g_config.ballistaReloadMult, 0.001f, 2.0f, "%.3fx");
-            SliderFloatSaved(TR("SLD_BALLISTA_SPEED"), &g_config.ballistaFlightMult, 1.0f, 5.0f, "%.1fx");
-
-            ImGui::Spacing();
-            if (CheckboxSaved(TR("CHK_CATAPULT_BOOST"), &g_config.catapultBoost)) {
-                SaveConfig();
-                ToastToggle("CHK_CATAPULT_BOOST", g_config.catapultBoost);
-            }
-            SliderFloatSaved(TR("SLD_CATAPULT_RELOAD"), &g_config.catapultReloadMult, 0.001f, 2.0f, "%.3fx");
-            SliderFloatSaved(TR("SLD_CATAPULT_SPEED"), &g_config.catapultFlightMult, 1.0f, 5.0f, "%.1fx");
-            if (CheckboxSaved(TR("CHK_CATAPULT_FIRE_BARRELS"), &g_config.catapultFireBarrels)) {
-                LogAction("Catapult", LogType::Action, "Catapult Fire Barrels Mode %s", g_config.catapultFireBarrels ? "ON" : "OFF");
-                ToastToggle("CHK_CATAPULT_FIRE_BARRELS", g_config.catapultFireBarrels);
-                SaveConfig();
-            }
-            if (ImGui::Button(TR("BTN_STOCK_FIRE_BARRELS"), ImVec2(240.0f * scale, 30.0f * scale))) {
-                StockCatapultBarrels(5);
-            }
-
-            DrawSectionHeader(TR("SEC_SPACE_BOULDER"));
-            if (IsRTL()) {
-                float bW = 240.0f;
-                float bAvail = ImGui::GetContentRegionAvail().x;
-                if (bAvail > bW) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + bAvail - bW);
-            }
-            if (ImGui::Button(TR("BTN_LAUNCH_BOULDER"), ImVec2(240, 32))) {
-                LaunchBoulder();
-            }
-            SliderFloatSaved(TR("SLD_SPACE_BOULDER_SPEED"), &g_config.spaceBoulderSpeed, 5.0f, 60.0f, "%.1f");
-
-            ImGui::Spacing();
-            if (CheckboxSaved(TR("CHK_CHARGE_DMG"), &g_config.chargeDmgBoost)) {
-                SaveConfig();
-                ToastToggle("CHK_CHARGE_DMG", g_config.chargeDmgBoost);
-            }
-            SliderFloatSaved(TR("SLD_AURA_DUR"), &g_config.buffAuraDuration, 1.0f, 10.0f, "%.1fx");
-        }
-
-        // ── TAB 4: HARD MODE ─────────────────────────────────────────────
-        else if (s_activeTab == 4) {
+        // ── TAB 5: HARD MODE ─────────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_HARD) {
             DrawTabHeadline(TR("HL_TAB_HARD"), TR("SUB_TAB_HARD"));
 
             DrawSectionHeader(TR("SEC_DIFFICULTY"));
@@ -1608,8 +1545,8 @@ void RenderModMenu() {
             DrawAlignedText(ImVec4(0.65f, 0.55f, 0.35f, 1.0f), TR("TXT_NOTE_CROWN"));
         }
 
-        // ── TAB 5: MONITOR ────────────────────────────────────────────────
-        else if (s_activeTab == 5) {
+        // ── TAB 6: MONITOR ────────────────────────────────────────────────
+        else if (s_activeTab == TAB_IDX_MONITOR) {
             DrawTabHeadline(TR("HL_TAB_MONITOR"), TR("SUB_TAB_MONITOR"));
             RenderMonitorControlCenterTab();
         }
@@ -2059,6 +1996,27 @@ void RenderModMenu() {
                     ToastToggle("CHK_ALWAYS_SHOW_CURSOR", g_config.alwaysShowCursor);
                     SaveConfig();
                 }
+
+                extern bool g_mapFull;
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_MAP_REVEAL"), &g_mapFull)) {
+                    ToastToggle("CHK_MAP_REVEAL", g_mapFull);
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::Spacing();
+            std::string stamStyleStr = TR_FMT("LBL_STAM_STYLE", GetStaminaStyleRawName());
+            std::string stamPosStr = TR_FMT("LBL_STAM_POS", GetStaminaPositionRawName());
+            if (BeginGrid("SettingsStam", 2)) {
+                GridCell(0, 2);
+                if (ImGui::Button(stamStyleStr.c_str(), ImVec2(-FLT_MIN, 30))) {
+                    CycleStaminaBarStyle();
+                }
+                GridCell(1, 2);
+                if (ImGui::Button(stamPosStr.c_str(), ImVec2(-FLT_MIN, 30))) {
+                    CycleStaminaBarPosition();
+                }
                 ImGui::EndTable();
             }
 
@@ -2182,9 +2140,17 @@ void RenderModMenu() {
 #endif
 
             DrawSectionHeader(TR("SEC_DISPLAY"));
+            DrawAlignedTextPlain(TR("TXT_DISPLAY_HINT"));
             SliderFloatSaved(TR("SLD_UI_SCALE"), &g_config.uiScale, 1.0f, 2.5f, "%.2fx", 1.0f);
             SliderFloatSaved(TR("SLD_FONT_SCALE"), &g_config.fontScale, 0.75f, 2.0f, "%.2fx", 1.0f);
             SliderFloatSaved(TR("SLD_TOP_BAR_ALPHA"), &g_config.topBarAlpha, 0.00f, 0.95f, "%.2f", 0.35f);
+            if (BeginGrid("SettingsDisplayPresets", 4)) {
+                GridCell(0, 4); if (ImGui::Button("1080p (1.0x)",    ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.0f; SaveConfig(); }
+                GridCell(1, 4); if (ImGui::Button("1440p (1.3x)",    ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.3f; SaveConfig(); }
+                GridCell(2, 4); if (ImGui::Button("4K (1.8x)",       ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 1.8f; SaveConfig(); }
+                GridCell(3, 4); if (ImGui::Button("4K Large (2.2x)", ImVec2(-FLT_MIN, 28))) { g_config.uiScale = 2.2f; SaveConfig(); }
+                ImGui::EndTable();
+            }
 
             DrawSectionHeader(TR("SEC_UPDATES"));
             UpdateInfo upd = GetUpdateInfoCopy();

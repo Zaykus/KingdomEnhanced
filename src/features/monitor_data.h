@@ -126,6 +126,7 @@ struct MonitorSnapshot {
     bool bankUnlocked = false;
     SeasonType season = SeasonType::Spring;
     DayPhase phase = DayPhase::Day;
+    int daysUntilBloodMoon = -1; // 0 = tonight, >0 = days remaining, -1 = unknown/none
     float leftBound = -300.0f;
     float rightBound = 300.0f;
     float castleX = 0.0f;

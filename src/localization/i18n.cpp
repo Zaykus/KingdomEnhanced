@@ -447,6 +447,8 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "PHASE_NIGHT", { "Night", "夜晚", "밤", "Noche", "Nacht", "Nuit", "ليل" } },
     { "PHASE_DUSK", { "Dusk", "黄昏", "황혼", "Atardecer", "Dämmerung", "Crépuscule", "غسق" } },
     { "PHASE_BLOOD_MOON", { "Blood Moon", "血月", "블러드문", "Luna de Sangre", "Blutmond", "Lune de Sang", "قمر الدم" } },
+    { "HUD_BM_TONIGHT", { "Blood Moon TONIGHT", "今晚血月", "오늘 밤 블러드문", "Luna Roja HOY", "Blutmond HEUTE", "Lune Rouge CE SOIR", "قمر الدم الليلة" } },
+    { "HUD_BM_IN_DAYS", { "Blood Moon: %dd", "血月: %d天", "블러드문: %d일", "Luna Roja: %dd", "Blutmond: %dT", "Lune Rouge: %dj", "قمر الدم: %d يوم" } },
     { "HUD_BAG_FMT", { "Pouch: %d / %d", "钱袋负荷: %d / %d", "지갑: %d / %d", "Monedero: %d / %d", "Beutel: %d / %d", "Bourse: %d / %d", "المحفظة: %d / %d" } },
     { "HUD_MOUNT_FMT", { "Mount %s · %s", "坐骑 %s · %s", "탈것 %s · %s", "Montura %s · %s", "Reittier %s · %s", "Monture %s · %s", "الحصان: %s · %s" } },
     { "HUD_MOUNT_NORMAL", { "Normal", "正常", "정상", "Normal", "Normal", "Normal", "طبيعي" } },

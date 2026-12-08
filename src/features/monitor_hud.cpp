@@ -198,6 +198,14 @@ void RenderMonitorHud() {
 
         std::string segTime  = ShapeHudStr("%02d:%02d (%s)", hours, mins, phaseRaw);
         std::string segDay   = ShapeHudStr("%s %d  ·  %s", TR_RAW("LBL_DAY_WORD"), snap.day, seasonRaw);
+        std::string segBM;
+        if (!g_config.bloodMoonDisabled && snap.daysUntilBloodMoon >= 0) {
+            if (snap.daysUntilBloodMoon == 0) {
+                segBM = ShapeHudStr("%s", TR_RAW("HUD_BM_TONIGHT"));
+            } else {
+                segBM = ShapeHudStr(TR_RAW("HUD_BM_IN_DAYS"), snap.daysUntilBloodMoon);
+            }
+        }
         std::string segCoins = ShapeHudStr("%s: %d/%d", TR_RAW("HUD_COINS_WORD"), snap.player.coins, snap.player.bagTotal > 0 ? snap.player.bagTotal : 30);
         // Only show Bank segment when the bank vault is actually unlocked to avoid "Bank: 0" clutter
         std::string segBank  = snap.bankUnlocked ? ShapeHudStr("%s: %d", TR_RAW("HUD_BANK_WORD"), snap.bankCoins) : std::string();
@@ -207,12 +215,13 @@ void RenderMonitorHud() {
         float gapW = 18.0f * scale;
         float wTime  = iconW + ImGui::CalcTextSize(segTime.c_str()).x;
         float wDay   = ImGui::CalcTextSize(segDay.c_str()).x;
+        float wBM    = segBM.empty() ? 0.0f : ImGui::CalcTextSize(segBM.c_str()).x;
         float wCoins = iconW + ImGui::CalcTextSize(segCoins.c_str()).x;
         float wBank  = segBank.empty() ? 0.0f : (iconW + ImGui::CalcTextSize(segBank.c_str()).x);
         float wGems  = iconW + ImGui::CalcTextSize(segGems.c_str()).x;
 
-        int activeGaps = segBank.empty() ? 3 : 4;
-        float pillW = wTime + wDay + wCoins + wBank + wGems + (gapW * (float)activeGaps) + 28.0f * scale;
+        int activeGaps = 3 + (segBank.empty() ? 0 : 1) + (segBM.empty() ? 0 : 1);
+        float pillW = wTime + wDay + wBM + wCoins + wBank + wGems + (gapW * (float)activeGaps) + 28.0f * scale;
         float pillH = 26.0f * scale;
         float pillX = (screenW - pillW) * 0.5f;
         float pillY = 8.0f * scale;
@@ -236,9 +245,11 @@ void RenderMonitorHud() {
         ImU32 phaseCol = (snap.phase == DayPhase::BloodMoon) ? IM_COL32(255, 95, 85, 255) :
                          (snap.phase == DayPhase::Night) ? IM_COL32(150, 195, 245, 255) :
                          (snap.phase == DayPhase::Dusk) ? IM_COL32(245, 175, 100, 255) : IM_COL32(245, 225, 155, 255);
+        ImU32 bmCol = (snap.daysUntilBloodMoon == 0) ? IM_COL32(255, 85, 75, 255) :
+                      (snap.daysUntilBloodMoon <= 2) ? IM_COL32(250, 155, 85, 255) : IM_COL32(215, 165, 155, 255);
 
         if (IsRTL()) {
-            // RTL visual flow: Gems | [Bank if unlocked] | Coins | Day | Time
+            // RTL visual flow: Gems | [Bank] | Coins | [Blood Moon] | Day | Time
             DrawHudIcon(dl, cx, iy, "gem", scale);
             cx += iconW;
             DrawShadowText(dl, cx, ty, IM_COL32(210, 160, 240, 255), segGems.c_str());
@@ -262,6 +273,13 @@ void RenderMonitorHud() {
             dl->AddLine(ImVec2(cx, pillY + 5.0f * scale), ImVec2(cx, pillY + pillH - 5.0f * scale), IM_COL32(70, 80, 90, 180), 1.0f);
             cx += gapW * 0.5f;
 
+            if (!segBM.empty()) {
+                DrawShadowText(dl, cx, ty, bmCol, segBM.c_str());
+                cx += wBM + gapW * 0.5f;
+                dl->AddLine(ImVec2(cx, pillY + 5.0f * scale), ImVec2(cx, pillY + pillH - 5.0f * scale), IM_COL32(70, 80, 90, 180), 1.0f);
+                cx += gapW * 0.5f;
+            }
+
             DrawShadowText(dl, cx, ty, IM_COL32(215, 225, 232, 255), segDay.c_str());
             cx += wDay + gapW * 0.5f;
             dl->AddLine(ImVec2(cx, pillY + 5.0f * scale), ImVec2(cx, pillY + pillH - 5.0f * scale), IM_COL32(70, 80, 90, 180), 1.0f);
@@ -284,6 +302,14 @@ void RenderMonitorHud() {
             cx += wDay + gapW * 0.5f;
             dl->AddLine(ImVec2(cx, pillY + 5.0f * scale), ImVec2(cx, pillY + pillH - 5.0f * scale), IM_COL32(70, 80, 90, 180), 1.0f);
             cx += gapW * 0.5f;
+
+            // 2b. Blood Moon Countdown
+            if (!segBM.empty()) {
+                DrawShadowText(dl, cx, ty, bmCol, segBM.c_str());
+                cx += wBM + gapW * 0.5f;
+                dl->AddLine(ImVec2(cx, pillY + 5.0f * scale), ImVec2(cx, pillY + pillH - 5.0f * scale), IM_COL32(70, 80, 90, 180), 1.0f);
+                cx += gapW * 0.5f;
+            }
 
             // 3. Purse Coins
             DrawHudIcon(dl, cx, iy, "coin", scale);

@@ -968,6 +968,39 @@ void UpdateMonitorData() {
                 else if (cTime >= 18.0f && cTime < 20.0f) snap.phase = DayPhase::Dusk;
                 else snap.phase = DayPhase::Night;
             }
+
+            // Compute days until next Blood Moon (Day.DayType.bossDay == 4) once per in-game day (zero per-frame cost)
+            static void* s_miGetDayType = nullptr;
+            static bool  s_bmMethodInited = false;
+            static void* s_lastBmDirector = nullptr;
+            static int   s_lastBmDay = -1;
+            static int   s_cachedDaysUntilBM = -1;
+            if (!s_bmMethodInited) {
+                void* cDir = FindClass("Assembly-CSharp", "", "Director");
+                if (cDir) s_miGetDayType = FindMethod(cDir, "GetDayTypeForDay", 1);
+                s_bmMethodInited = true;
+            }
+            if (s_miGetDayType && (director != s_lastBmDirector || snap.day != s_lastBmDay)) {
+                s_lastBmDirector = director;
+                s_lastBmDay = snap.day;
+                s_cachedDaysUntilBM = -1;
+                typedef int (*t_GetDayType)(void*, int, const void*);
+                t_GetDayType fnGetDayType = (t_GetDayType)MethodPtr(s_miGetDayType);
+                if (fnGetDayType) {
+                    int baseDay = (snap.day > 0) ? snap.day : 1;
+                    for (int offset = 0; offset <= 30; ++offset) {
+                        if (fnGetDayType(director, baseDay + offset, s_miGetDayType) == 4 /*DayType.bossDay*/) {
+                            s_cachedDaysUntilBM = offset;
+                            break;
+                        }
+                    }
+                }
+            }
+            snap.daysUntilBloodMoon = s_cachedDaysUntilBM;
+            if (s_cachedDaysUntilBM == 0 && !g_config.bloodMoonDisabled &&
+                (snap.phase == DayPhase::Night || snap.phase == DayPhase::Dusk)) {
+                snap.phase = DayPhase::BloodMoon;
+            }
         }
 
         void* game = GetGame(mgr);
@@ -2060,6 +2093,7 @@ void UpdateMonitorData() {
     s_cachedSnapshot.bankCoins = snap.bankCoins;
     s_cachedSnapshot.bankUnlocked = snap.bankUnlocked;
     s_cachedSnapshot.phase = snap.phase;
+    s_cachedSnapshot.daysUntilBloodMoon = snap.daysUntilBloodMoon;
     s_cachedSnapshot.season = snap.season;
     s_cachedSnapshot.island = snap.island;
     s_cachedSnapshot.archers = snap.archers;

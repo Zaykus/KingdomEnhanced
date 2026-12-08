@@ -1325,8 +1325,36 @@ typedef void (*t_DroppableDropInWater)(void* self, const void* mi);
 static t_DroppableDropInWater o_DroppableDropInWater = nullptr;
 
 static void hk_DroppableDropInWater(void* self, const void* mi) {
-    if (g_config.coinsStayDry && g_isGamePlaying) {
-        return; // Buoyant Currency: prevent coins/gems from sinking into water across all campaigns/DLCs
+    if (g_config.coinsStayDry && g_isGamePlaying && IsUnityObjectAlive(self)) {
+        static void* s_cDropCurr = nullptr;
+        static void* s_miSetPolicy = nullptr;
+        static void* s_miSetFake = nullptr;
+        static bool  s_dropInited = false;
+        if (!s_dropInited) {
+            s_cDropCurr = FindClass("Assembly-CSharp", "", "DroppableCurrency");
+            void* cDrop = FindClass("Assembly-CSharp", "", "Droppable");
+            if (cDrop) {
+                s_miSetPolicy = FindMethod(cDrop, "set_pickUpPolicy", 1);
+                s_miSetFake   = FindMethod(cDrop, "SetFake", 1);
+            }
+            s_dropInited = true;
+        }
+        // Only intercept DroppableCurrency (coins/gems), never the Crown!
+        if (!s_cDropCurr || *(void**)self == s_cDropCurr) {
+            // Game sets pickUpPolicy = PickUpPolicy.Blocked (5) right before calling DropInWater();
+            // restore it to PickUpPolicy.Anybody (0) and un-fake so the player can pick the coin/gem back up!
+            if (s_miSetPolicy) {
+                typedef void (*t_SetPolicy)(void*, int, const void*);
+                void* fn = MethodPtr(s_miSetPolicy);
+                if (fn) ((t_SetPolicy)fn)(self, 0 /*PickUpPolicy.Anybody*/, s_miSetPolicy);
+            }
+            if (s_miSetFake) {
+                typedef void (*t_SetFake)(void*, bool, const void*);
+                void* fn = MethodPtr(s_miSetFake);
+                if (fn) ((t_SetFake)fn)(self, false, s_miSetFake);
+            }
+            return; // Buoyant Currency: keep coins/gems dry and pickable across all campaigns/DLCs
+        }
     }
     if (o_DroppableDropInWater) o_DroppableDropInWater(self, mi);
 }

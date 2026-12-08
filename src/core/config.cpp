@@ -289,6 +289,8 @@ void LoadConfig() {
     if (g_config.spaceBoulderSpeed < 5.0f || g_config.spaceBoulderSpeed > 100.0f) g_config.spaceBoulderSpeed = 16.0f;
 
     g_config.chargeDmgBoost = GetPrivateProfileIntA("Lab", "ChargeDmgBoost", 0, g_iniPath) != 0;
+    g_config.autoFeedMount  = GetPrivateProfileIntA("Lab", "AutoFeedMount", 0, g_iniPath) != 0;
+    g_config.autoPayShrines = GetPrivateProfileIntA("Lab", "AutoPayShrines", 0, g_iniPath) != 0;
     GetPrivateProfileStringA("Lab", "BuffAuraDuration", "1.0", buf, sizeof(buf), g_iniPath);
     g_config.buffAuraDuration = (float)atof(buf);
     if (g_config.buffAuraDuration < 0.5f || g_config.buffAuraDuration > 30.0f) g_config.buffAuraDuration = 1.0f;
@@ -488,7 +490,7 @@ void SaveConfig(bool explicitSave) {
         g_config.builderEfficiency,
         g_config.largerCamps ? 1 : 0);
 
-    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nAutoRepairWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nBuffAuraDuration=%.2f\n\n",
+    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nAutoRepairWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nAutoFeedMount=%d\nAutoPayShrines=%d\nBuffAuraDuration=%.2f\n\n",
         g_config.bloodMoonDisabled ? 1 : 0,
         g_config.indestructibleWalls ? 1 : 0,
         g_config.autoRepairWalls ? 1 : 0,
@@ -524,6 +526,8 @@ void SaveConfig(bool explicitSave) {
         g_config.catapultFlightMult,
         g_config.spaceBoulderSpeed,
         g_config.chargeDmgBoost ? 1 : 0,
+        g_config.autoFeedMount ? 1 : 0,
+        g_config.autoPayShrines ? 1 : 0,
         g_config.buffAuraDuration);
 
     fprintf(f, "[Updater]\nCheckOnStartup=%d\nAutoInstall=%d\n\n",
@@ -683,6 +687,8 @@ static void ResetGameplayConfigForPreset() {
     g_config.catapultReloadMult = 1.0f;
     g_config.catapultFlightMult = 1.0f;
     g_config.chargeDmgBoost = false;
+    g_config.autoFeedMount = false;
+    g_config.autoPayShrines = false;
     g_config.buffAuraDuration = 1.0f;
 
     // Hard Mode

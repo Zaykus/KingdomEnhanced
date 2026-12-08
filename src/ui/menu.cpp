@@ -738,6 +738,11 @@ void RenderModMenu() {
                     SaveConfig();
                     ToastToggle("CHK_CHARGE_DMG", g_config.chargeDmgBoost);
                 }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_FEED_MOUNT"), &g_config.autoFeedMount)) {
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_FEED_MOUNT", g_config.autoFeedMount);
+                }
                 ImGui::EndTable();
             }
             SliderFloatSaved(TR("SLD_AURA_DUR"), &g_config.buffAuraDuration, 1.0f, 10.0f, "%.1fx");
@@ -943,6 +948,11 @@ void RenderModMenu() {
                 if (CheckboxSaved(TR("CHK_FARM_OUTPUT"), &g_config.farmOutputBoost)) {
                     SaveConfig();
                     ToastToggle("CHK_FARM_OUTPUT", g_config.farmOutputBoost);
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_AUTO_PAY_SHRINES"), &g_config.autoPayShrines)) {
+                    SaveConfig();
+                    ToastToggle("CHK_AUTO_PAY_SHRINES", g_config.autoPayShrines);
                 }
                 ImGui::EndTable();
             }

@@ -705,6 +705,7 @@ float GetLiveMonarchX() {
 }
 
 static void UpdateAutoRepairWalls();
+static void UpdateAutoPayShrines();
 
 // Player.Update hook
 static size_t s_offWalkSpeed = 0, s_offRunSpeed = 0;
@@ -887,6 +888,7 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
             extern void UpdateLabUnitAndWorldBuffs();
             UpdateLabUnitAndWorldBuffs();
             UpdateAutoRepairWalls();
+            UpdateAutoPayShrines();
         } else if (phase == 2) {
             extern void UpdateCampSpawnRate();
             UpdateCampSpawnRate();
@@ -1003,6 +1005,44 @@ static void hk_PlayerUpdate(void* self, const void* mi) {
                 // apply speedMultiplier to runSpeed (and scale walkSpeed only when slowing below 1.0x).
                 if (s_origWalk > 0.0f) *(float*)((char*)steed + s_offWalkSpeed) = (mult < 1.0f) ? (s_origWalk * mult) : s_origWalk;
                 if (s_origRun > 0.0f)  *(float*)((char*)steed + s_offRunSpeed)  = s_origRun * mult;
+            }
+
+            // Auto-Feed Mount: keep current mount permanently Well-Fed (even in Winter/deep forest)
+            if (g_config.autoFeedMount) {
+                static void*  s_miGetWellFed = nullptr;
+                static void*  s_miSetWellFed = nullptr;
+                static size_t s_offWellFedDur = 0;
+                static size_t s_offTiredTimer = 0;
+                static bool   s_feedInited = false;
+                if (!s_feedInited) {
+                    void* cSt = FindClass("Assembly-CSharp", "", "Steed");
+                    if (cSt) {
+                        s_miGetWellFed  = FindMethod(cSt, "get_WellFedTimer", 0);
+                        s_miSetWellFed  = FindMethod(cSt, "set_WellFedTimer", 1);
+                        s_offWellFedDur = FieldOffset(cSt, "wellFedDuration");
+                        s_offTiredTimer = FieldOffset(cSt, "_tiredTimer");
+                    }
+                    s_feedInited = true;
+                }
+                if (s_miSetWellFed) {
+                    typedef float (*t_GetWF)(void*, const void*);
+                    typedef void  (*t_SetWF)(void*, float, const void*);
+                    float dur = s_offWellFedDur ? *(float*)((char*)steed + s_offWellFedDur) : 30.0f;
+                    if (dur < 10.0f || dur > 600.0f) dur = 30.0f;
+                    float curWf = 0.0f;
+                    if (s_miGetWellFed) {
+                        void* fnG = MethodPtr(s_miGetWellFed);
+                        if (fnG) curWf = ((t_GetWF)fnG)(steed, s_miGetWellFed);
+                    }
+                    if (curWf < dur * 0.5f) {
+                        void* fnS = MethodPtr(s_miSetWellFed);
+                        if (fnS) ((t_SetWF)fnS)(steed, dur, s_miSetWellFed);
+                    }
+                    if (s_offTiredTimer) {
+                        float* pT = (float*)((char*)steed + s_offTiredTimer);
+                        if (*pT > 0.0f) *pT = 0.0f;
+                    }
+                }
             }
         }
     }
@@ -5597,6 +5637,95 @@ static void UpdateAutoRepairWalls() {
             for (int i = 0; i < sz; ++i) {
                 TryRepairWall(items[i]);
             }
+        }
+    }
+}
+
+static void UpdateAutoPayShrines() {
+    if (g_isExiting || !g_isGamePlaying || !g_config.autoPayShrines) return;
+    static DWORD s_lastShrineTick = 0;
+    DWORD now = GetTickCount();
+    if (now - s_lastShrineTick < 1500) return;
+    s_lastShrineTick = now;
+
+    void* player = GetCurrentPlayer();
+    if (!IsUnityObjectAlive(player) || !fn_FindAll || !mi_FindAll || !fn_get_transform || !fn_get_position) return;
+    EnsureWalletMethods();
+    void* wallet = GetPlayerWallet();
+    if (!IsUnityObjectAlive(wallet)) return;
+
+    static void*  s_typeStatue = nullptr;
+    static void*  s_miStatueCanPay = nullptr;
+    static void*  s_miStatuePay = nullptr;
+    static void*  s_miGetPrice = nullptr;
+    static size_t s_offCurrency = 0;
+    static size_t s_offInteracting = 0;
+    static bool   s_shrineInited = false;
+    if (!s_shrineInited) {
+        void* cStatue = FindClass("Assembly-CSharp", "", "Statue");
+        if (cStatue) {
+            s_typeStatue     = il2cpp_type_get_object(il2cpp_class_get_type(cStatue));
+            s_miStatueCanPay = FindMethod(cStatue, "CanPay", 1);
+            s_miStatuePay    = FindMethod(cStatue, "Pay", 0);
+        }
+        void* cPayable = FindClass("Assembly-CSharp", "", "Payable");
+        if (cPayable) {
+            s_miGetPrice     = FindMethod(cPayable, "GetPlayerPrice", 1);
+            s_offCurrency    = FieldOffset(cPayable, "_currency");
+            s_offInteracting = FieldOffset(cPayable, "_interactingPlayer");
+            if (!s_miStatueCanPay) s_miStatueCanPay = FindMethod(cPayable, "CanPay", 1);
+        }
+        s_shrineInited = true;
+    }
+    if (!s_typeStatue || !s_miStatueCanPay || !s_miStatuePay || !s_miGetPrice) return;
+
+    void* pTr = fn_get_transform(player, mi_get_transform);
+    if (!IsUnityObjectAlive(pTr)) return;
+    float playerX = fn_get_position(pTr, mi_get_position).x;
+
+    void* arr = fn_FindAll(s_typeStatue, mi_FindAll);
+    if (!arr) return;
+    unsigned n = il2cpp_array_length(arr);
+    void** items = (void**)((char*)arr + 0x20);
+
+    for (unsigned i = 0; i < n; ++i) {
+        void* st = items[i];
+        if (!st || !IsUnityObjectAlive(st)) continue;
+        // Only auto-pay Coin-cost shrines (_currency == 0), never auto-spend Gems!
+        if (s_offCurrency && *(int*)((char*)st + s_offCurrency) != 0) continue;
+
+        void* tr = fn_get_transform(st, mi_get_transform);
+        if (!IsUnityObjectAlive(tr)) continue;
+        float sx = fn_get_position(tr, mi_get_position).x;
+        if (std::abs(sx - playerX) > 4.5f) continue;
+
+        void* args[1] = { player };
+        void* exc = nullptr;
+        void* resCan = il2cpp_runtime_invoke(s_miStatueCanPay, st, args, &exc);
+        if (exc || !resCan || !(*(bool*)((char*)resCan + 0x10))) continue;
+
+        exc = nullptr;
+        void* resPrice = il2cpp_runtime_invoke(s_miGetPrice, st, args, &exc);
+        int price = (!exc && resPrice) ? *(int*)((char*)resPrice + 0x10) : 0;
+        if (price < 0) price = 0;
+
+        int curCoins = ReadWalletCoins(wallet);
+        if (price > 0 && curCoins < price) continue;
+
+        void* prevInteracting = nullptr;
+        if (s_offInteracting) {
+            prevInteracting = *(void**)((char*)st + s_offInteracting);
+            *(void**)((char*)st + s_offInteracting) = player;
+        }
+        exc = nullptr;
+        il2cpp_runtime_invoke(s_miStatuePay, st, nullptr, &exc);
+        if (s_offInteracting) {
+            *(void**)((char*)st + s_offInteracting) = prevInteracting;
+        }
+        if (!exc) {
+            if (price > 0) RemoveWalletCoins(wallet, price);
+            LogAction("Shrine", LogType::Success, "Auto-activated nearby Shrine (-%d coins)", price);
+            break; // At most 1 shrine per tick
         }
     }
 }

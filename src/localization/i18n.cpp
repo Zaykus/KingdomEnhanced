@@ -280,6 +280,8 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "SEC_SPACE_BOULDER", { "BOULDER LAUNCH CHEAT (SPACEBAR)", "发射巨石作弊 (空格键)", "바위 발사 치트 (스페이스바)", "LANZAR ROCA (ESPACIO)", "FELSBROCKEN SCHLEUDERN (LEERTASTE)", "LANCER ROCHER (ESPACE)", "إطلاق صخرة المنجنيق (مفتاح المسافة)" } },
     { "SLD_SPACE_BOULDER_SPEED", { "Space Boulder Speed", "空格巨石飞行速度", "스페이스바 바위 비행 속도", "Velocidad Roca", "Fels-Tempo", "Vitesse Rocher", "سرعة الصخرة (مفتاح المسافة)" } },
     { "CHK_CHARGE_DMG", { "Charge Damage Boost", "坐骑冲刺伤害增强", "돌진 공격력 강화", "Daño de Carga", "Sturmangriff-Schaden", "Boost Dégâts Charge", "تعزيز ضرر اندفاع الحصان" } },
+    { "CHK_AUTO_FEED_MOUNT", { "Auto-Feed Mount (Always Well-Fed)", "自动喂养坐骑 (常驻饱腹)", "탈것 자동 먹이 (항상 포만감)", "Auto-Alimentar Montura", "Reittier Auto-Füttern", "Nourrir Monture Auto", "إطعام الحصان تلقائياً" } },
+    { "CHK_AUTO_PAY_SHRINES", { "Auto-Pay Nearby Coin Shrines", "经过自动激活金币神像", "근처 코인 신단 자동 활성화", "Auto-Pagar Altares Cercanos", "Nahe Münz-Schreine Auto-Zahlen", "Auto-Payer Autels Proches", "تفعيل المعابد القريبة تلقائياً" } },
     { "SLD_AURA_DUR", { "Buff Aura Duration", "光环持续时间", "버프 오라 지속시간", "Duración Aura", "Aura-Dauer", "Durée Aura", "مدة هالة التعزيز" } },
 
     // Hard Mode

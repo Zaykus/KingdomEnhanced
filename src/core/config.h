@@ -137,6 +137,8 @@ struct ConfigSettings {
 
     // Lab - Steed
     bool chargeDmgBoost = false;
+    bool autoFeedMount = false;    // Keep current mount permanently well-fed (even in Winter)
+    bool autoPayShrines = false;   // Auto-pay nearby coin-cost shrines when riding past
     float buffAuraDuration = 1.0f;
 
     // Difficulty (Hard Mode)

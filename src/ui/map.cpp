@@ -288,12 +288,27 @@ void RenderMinimap(ImDrawList* dl, float screenWidth) {
     float halfW = width * 0.5f;
     float centerX = num + halfW;
 
-    float minWorldX = snap.leftBound;
-    float maxWorldX = snap.rightBound;
-    for (const auto& pt : snap.points) {
-        if (pt.x < minWorldX) minWorldX = pt.x;
-        if (pt.x > maxWorldX) maxWorldX = pt.x;
+    static const void* s_lastBoundsPtsPtr = nullptr;
+    static size_t s_lastBoundsPtsCount = 0;
+    static float s_lastSnapLeft = 0.0f, s_lastSnapRight = 0.0f;
+    static float s_cachedMinWorldX = 0.0f, s_cachedMaxWorldX = 0.0f;
+    if (snap.points.ptr.get() != s_lastBoundsPtsPtr || snap.points.size() != s_lastBoundsPtsCount ||
+        snap.leftBound != s_lastSnapLeft || snap.rightBound != s_lastSnapRight) {
+        s_lastBoundsPtsPtr = snap.points.ptr.get();
+        s_lastBoundsPtsCount = snap.points.size();
+        s_lastSnapLeft = snap.leftBound;
+        s_lastSnapRight = snap.rightBound;
+        float mn = snap.leftBound;
+        float mx = snap.rightBound;
+        for (const auto& pt : snap.points) {
+            if (pt.x < mn) mn = pt.x;
+            if (pt.x > mx) mx = pt.x;
+        }
+        s_cachedMinWorldX = mn;
+        s_cachedMaxWorldX = mx;
     }
+    float minWorldX = s_cachedMinWorldX;
+    float maxWorldX = s_cachedMaxWorldX;
     float leftDist = std::max(60.0f, std::abs(castleX - minWorldX) + 12.0f);
     float rightDist = std::max(60.0f, std::abs(maxWorldX - castleX) + 12.0f);
     float wing = std::max(leftDist, rightDist);
@@ -663,13 +678,17 @@ void RenderMinimap(ImDrawList* dl, float screenWidth) {
     if (s_ctxMenuOpen) {
         struct CtxItem {
             const char* label;
-            int actionId; // 0=Teleport, 1=Recruit Vagrants, 2=Destroy Portals, 3=Repair Walls
+            int actionId; // 0=Teleport, 1=Recruit Vagrants, 2=Destroy Portals, 3=Repair Walls, 4=Summon Mount, 5=Squad Assault
         };
         std::vector<CtxItem> ctxItems;
         ctxItems.push_back({ TR("MAP_CTX_TELEPORT"), 0 });
         if (s_ctxCategory == MonitorPointCategory::Camp) {
             ctxItems.push_back({ TR("BTN_RECRUIT_VAGRANTS"), 1 });
+        } else if (s_ctxCategory == MonitorPointCategory::Mount) {
+            ctxItems.push_back({ TR("MAP_CTX_SUMMON_MOUNT"), 4 });
         } else if (s_ctxCategory == MonitorPointCategory::Enemy) {
+            ctxItems.push_back({ TR("MAP_CTX_SQUAD_ASSAULT"), 5 });
+            ctxItems.push_back({ TR("BTN_SQUAD_RESET"), 6 });
             ctxItems.push_back({ TR("BTN_DESTROY_PORTALS"), 2 });
         } else if (s_ctxCategory == MonitorPointCategory::Building) {
             ctxItems.push_back({ TR("BTN_REPAIR_WALLS"), 3 });
@@ -715,6 +734,9 @@ void RenderMinimap(ImDrawList* dl, float screenWidth) {
                     else if (act == 1) RecruitAllVagrants();
                     else if (act == 2) DestroyAllPortals();
                     else if (act == 3) RepairAllWalls();
+                    else if (act == 4) SummonMountNearX(s_ctxTargetX);
+                    else if (act == 5) LaunchSquadAssaultAtX(s_ctxTargetX, castleX);
+                    else if (act == 6) ResetKnightSquadRally();
                     s_ctxMenuOpen = false;
                 }
             }

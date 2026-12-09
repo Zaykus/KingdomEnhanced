@@ -39,6 +39,7 @@ void SweepGroundCoinsToBank(bool silent = false);
 // Army & Defense Management
 extern int g_activeKnightSide;
 void TransferKnightSquad(int fromSide, int toSide); // Side: -1 = Left (West), 1 = Right (East)
+void ResetKnightSquadRally(); // Resets g_activeKnightSide = 0 and balances knights evenly between West and East
 void RepairAllWalls();
 void CompleteAndLaunchBoat();
 void ClearForestNearWalls();
@@ -62,4 +63,6 @@ void RefreshRaSettings();
 int  GetActiveBiomeIndex();
 void ResetCheatsToVanilla();
 void ResetBankCache();
-void RemoteBuyShopUnit(int shopKind); // 0=Archer, 1=Worker, 2=Farmer, 3=Pike/Ninja/Javelin, 4=Explosive Barrel
+void RemoteBuyShopUnit(int shopKind); // 0=Archer, 1=Worker, 2=Farmer, 3=Pike/Ninja/Javelin, 4=Explosive Barrel, 5=Knight Banner, 6=Iron Sword
+void SummonMountNearX(float worldX);
+void LaunchSquadAssaultAtX(float worldX, float castleX);

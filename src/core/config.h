@@ -31,6 +31,7 @@ struct ConfigSettings {
     int  staminaPosMode = 0;     // 0=Under Steed, 1=Bottom HUD, 2=Top-Left, 3=Top-Right
     bool showMonitorHud = true;  // Bottom-Left kingdom card HUD
     bool showTopBarHud = true;   // Top-Center status bar HUD (Time, Phase, Day, Season, Coins, Bank, Gems)
+    bool use12HourClock = false; // 12-hour AM/PM clock format for Top-Center HUD & Monitor HUD
     int  topBarKey = VK_F5;      // Hotkey to toggle Top-Center HUD (VK_F4 pairs with Monitor HUD, 0=Disabled)
     float topBarAlpha = 0.35f;   // Top-Center status bar background opacity (0.0 - 0.95)
     bool showNotifications = true; // Bottom-Right on-screen action toasts
@@ -120,6 +121,7 @@ struct ConfigSettings {
     bool instantCastle = false;
     bool instantDaySkip = false;
     bool autoChopTrees = false;
+    bool markAnyTree = false;
     bool protectCampsWhenClearing = true; // Protect Vagrant camps when clearing forest
     bool protectMerchantCamp = true;      // Protect Merchant camp when clearing forest
     int recruitCap = 0;            // 0 = game default

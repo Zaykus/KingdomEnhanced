@@ -1364,6 +1364,47 @@ static void hk_WorkerSetCurrentWork(void* self, void* work, const void* mi) {
     }
 }
 
+typedef bool (*t_PayableTreeCan)(void* self, void* player, const void* mi);
+static t_PayableTreeCan o_PayableTreeCanSelect = nullptr;
+static t_PayableTreeCan o_PayableTreeCanPay = nullptr;
+
+static bool IsInteriorTreeMarkable(void* payableTree) {
+    static size_t s_offPTWorkable = 0;
+    static size_t s_offWTMarked = 0;
+    static size_t s_offWTChopped = 0;
+    static bool s_ptInited = false;
+    if (!s_ptInited) {
+        void* cPT = FindClass("Assembly-CSharp", "", "PayableTree");
+        if (cPT) s_offPTWorkable = FieldOffset(cPT, "_workable");
+        void* cWT = FindClass("Assembly-CSharp", "", "WorkableTree");
+        if (cWT) {
+            s_offWTMarked = FieldOffset(cWT, "_marked");
+            s_offWTChopped = FieldOffset(cWT, "_chopped");
+        }
+        s_ptInited = true;
+    }
+    if (!s_offPTWorkable) return false;
+    void* wt = *(void**)((char*)payableTree + s_offPTWorkable);
+    if (!IsUnityObjectAlive(wt)) return false;
+    if (s_offWTMarked && *(bool*)((char*)wt + s_offWTMarked)) return false;
+    if (s_offWTChopped && *(bool*)((char*)wt + s_offWTChopped)) return false;
+    return true;
+}
+
+static bool hk_PayableTreeCanSelect(void* self, void* player, const void* mi) {
+    if (!g_isExiting && g_isGamePlaying && g_config.markAnyTree && IsUnityObjectAlive(self) && IsInteriorTreeMarkable(self)) {
+        return true;
+    }
+    return o_PayableTreeCanSelect ? o_PayableTreeCanSelect(self, player, mi) : false;
+}
+
+static bool hk_PayableTreeCanPay(void* self, void* player, const void* mi) {
+    if (!g_isExiting && g_isGamePlaying && g_config.markAnyTree && IsUnityObjectAlive(self) && IsInteriorTreeMarkable(self)) {
+        return true;
+    }
+    return o_PayableTreeCanPay ? o_PayableTreeCanPay(self, player, mi) : false;
+}
+
 typedef void (*t_ForestItemFadeAndRemove)(void* self, float delay, const void* mi);
 static t_ForestItemFadeAndRemove o_ForestItemFadeAndRemove = nullptr;
 
@@ -1734,6 +1775,13 @@ void InitFeatures() {
     if (cForestItemHook) {
         HookMethod(cForestItemHook, "FadeAndRemove", 1, (void*)hk_ForestItemFadeAndRemove, (void**)&o_ForestItemFadeAndRemove);
         Log("InitFeatures: ForestItem.FadeAndRemove hooked (Protect Camps)");
+    }
+
+    void* cPayableTreeHook = FindClass("Assembly-CSharp", "", "PayableTree");
+    if (cPayableTreeHook) {
+        HookMethod(cPayableTreeHook, "CanSelect", 1, (void*)hk_PayableTreeCanSelect, (void**)&o_PayableTreeCanSelect);
+        HookMethod(cPayableTreeHook, "CanPay", 1, (void*)hk_PayableTreeCanPay, (void**)&o_PayableTreeCanPay);
+        Log("InitFeatures: PayableTree.CanSelect/CanPay hooked (Mark Any Tree)");
     }
 
     void* cBiomeAssets = FindClass("Assembly-CSharp", "", "BiomeSpecificAssets");
@@ -6447,31 +6495,42 @@ void CutSelectedTrees() {
         int cutCount = 0;
         bool bRight = true;
 
+        // First pass: collect explicitly marked trees; only fall back to hovered tree if zero trees are marked
+        std::vector<void*> markedTrees;
+        std::vector<void*> hoveredTrees;
         for (unsigned i = 0; i < tn; i++) {
             void* tree = tItems[i];
             if (!tree || !IsActiveComponent(tree)) continue;
             if (offChopped && *(bool*)((char*)tree + offChopped)) continue;
 
-            bool isTarget = (offMarked && *(bool*)((char*)tree + offMarked));
-            if (!isTarget && tPayTree && fn_get_gameObject && fn_GetComponent) {
+            if (offMarked && *(bool*)((char*)tree + offMarked)) {
+                markedTrees.push_back(tree);
+                continue;
+            }
+            if (markedTrees.empty() && tPayTree && fn_get_gameObject && fn_GetComponent) {
                 void* go = fn_get_gameObject(tree, mi_get_gameObject);
                 void* pt = go ? fn_GetComponent(go, tPayTree, mi_GetComponent) : nullptr;
                 if (pt && IsUnityObjectAlive(pt)) {
-                    if (offSelP1 && *(bool*)((char*)pt + offSelP1)) isTarget = true;
-                    if (!isTarget && offSelP2 && *(bool*)((char*)pt + offSelP2)) isTarget = true;
-                    if (!isTarget && miGetSelP1) {
+                    bool isHovered = false;
+                    if (offSelP1 && *(bool*)((char*)pt + offSelP1)) isHovered = true;
+                    if (!isHovered && offSelP2 && *(bool*)((char*)pt + offSelP2)) isHovered = true;
+                    if (!isHovered && miGetSelP1) {
                         void* exc = nullptr;
                         void* res = il2cpp_runtime_invoke(miGetSelP1, pt, nullptr, &exc);
-                        if (!exc && res && *(bool*)il2cpp_object_unbox(res)) isTarget = true;
+                        if (!exc && res && *(bool*)il2cpp_object_unbox(res)) isHovered = true;
                     }
-                    if (!isTarget && miGetSelP2) {
+                    if (!isHovered && miGetSelP2) {
                         void* exc = nullptr;
                         void* res = il2cpp_runtime_invoke(miGetSelP2, pt, nullptr, &exc);
-                        if (!exc && res && *(bool*)il2cpp_object_unbox(res)) isTarget = true;
+                        if (!exc && res && *(bool*)il2cpp_object_unbox(res)) isHovered = true;
                     }
+                    if (isHovered) hoveredTrees.push_back(tree);
                 }
             }
-            if (!isTarget) continue;
+        }
+
+        const auto& targets = !markedTrees.empty() ? markedTrees : hoveredTrees;
+        for (void* tree : targets) {
 
             if (offStrength) *(int*)((char*)tree + offStrength) = 1;
             bool ok = false;
@@ -6744,6 +6803,213 @@ void RemoteBuyShopUnit(int shopKind) {
         }
 
         LogAction("RemoteShop", LogType::Success, "Bought %s (-%d coins)", unitLabel, price);
+    });
+}
+
+void SummonMountNearX(float worldX) {
+    QueueAction([worldX]() {
+        EnsureAttached();
+        void* player = GetCurrentPlayer();
+        if (!player || !fn_FindAll || !fn_get_transform || !fn_get_position || !fn_set_position) return;
+
+        static void* s_typeSteed = nullptr;
+        if (!s_typeSteed) {
+            void* cS = FindClass("Assembly-CSharp", "", "Steed");
+            if (cS) s_typeSteed = il2cpp_type_get_object(il2cpp_class_get_type(cS));
+        }
+        if (!s_typeSteed) return;
+
+        void* playerTr = fn_get_transform(player, mi_get_transform);
+        if (!playerTr) return;
+        Vector3 playerPos = fn_get_position(playerTr, mi_get_position);
+
+        // Identify currently ridden steed so we don't teleport the mount under the monarch
+        void* riddenSteed = nullptr;
+        if (off_playerSteed) riddenSteed = *(void**)((char*)player + off_playerSteed);
+
+        void* arr = fn_FindAll(s_typeSteed, mi_FindAll);
+        if (!arr) return;
+        size_t len = *(size_t*)((char*)arr + 0x18);
+        void** items = (void**)((char*)arr + 0x20);
+
+        void* bestSteed = nullptr;
+        float bestDist = 22.0f; // Only match a steed actually near the clicked minimap POI
+        for (size_t i = 0; i < len; i++) {
+            void* st = items[i];
+            if (!IsUnityObjectAlive(st) || st == riddenSteed) continue;
+            void* tr = fn_get_transform(st, mi_get_transform);
+            if (!tr) continue;
+            Vector3 p = fn_get_position(tr, mi_get_position);
+            float d = std::abs(p.x - worldX);
+            if (d < bestDist) {
+                bestDist = d;
+                bestSteed = st;
+            }
+        }
+
+        if (!bestSteed) {
+            LogAction("Minimap", LogType::Error, "%s", TR_RAW("TOAST_SUMMON_MOUNT_LOCKED"));
+            return;
+        }
+
+        // Guard against summoning a mount that is still locked behind gems/coins at its spawn
+        if (fn_get_gameObject && fn_GetComponent) {
+            static void* s_typePayable = nullptr;
+            static size_t s_offPayCurrency = 0;
+            static size_t s_offPayPrice = 0;
+            static bool s_payMountInited = false;
+            if (!s_payMountInited) {
+                void* cPay = FindClass("Assembly-CSharp", "", "Payable");
+                if (cPay) {
+                    s_typePayable = il2cpp_type_get_object(il2cpp_class_get_type(cPay));
+                    s_offPayCurrency = FieldOffset(cPay, "currencyType");
+                    s_offPayPrice = FieldOffset(cPay, "price");
+                }
+                s_payMountInited = true;
+            }
+            void* go = fn_get_gameObject(bestSteed, mi_get_gameObject);
+            void* pay = (go && s_typePayable) ? fn_GetComponent(go, s_typePayable, mi_GetComponent) : nullptr;
+            if (pay && IsUnityObjectAlive(pay) && s_offPayCurrency && s_offPayPrice) {
+                int cType = *(int*)((char*)pay + s_offPayCurrency); // 1 = Gems
+                int price = *(int*)((char*)pay + s_offPayPrice);
+                if (cType == 1 && price > 0) {
+                    LogAction("Minimap", LogType::Error, "%s", TR_RAW("TOAST_SUMMON_MOUNT_LOCKED"));
+                    return;
+                }
+            }
+        }
+
+        void* stTr = fn_get_transform(bestSteed, mi_get_transform);
+        if (!stTr) return;
+        Vector3 stPos = fn_get_position(stTr, mi_get_position);
+        Vector3 dst = { playerPos.x + 2.0f, stPos.y, stPos.z };
+        fn_set_position(stTr, dst, mi_set_position);
+        LogAction("Minimap", LogType::Success, "Summoned mount to monarch (from X=%.1f)", stPos.x);
+    });
+}
+
+void LaunchSquadAssaultAtX(float worldX, float castleX) {
+    QueueAction([worldX, castleX]() {
+        EnsureAttached();
+        int toSide = (worldX < castleX) ? -1 : 1;
+        int fromSide = -toSide;
+        TransferKnightSquad(fromSide, toSide);
+        LogAction("Minimap", LogType::Success, "Rallied knight squad toward %s portal (X=%.1f)",
+                  toSide < 0 ? "West" : "East", worldX);
+    });
+}
+
+void ResetKnightSquadRally() {
+    QueueAction([]() {
+        EnsureAttached();
+        g_activeKnightSide = 0; // Restore vanilla side assignment for new knights
+
+        void* k = GetKingdomSingleton();
+        if (!k) {
+            LogAction("SquadRally", LogType::Success, "Squad rally reset to balanced");
+            return;
+        }
+
+        void* cKingdom = FindClass("Assembly-CSharp", "", "Kingdom");
+        void* cKnight = FindClass("Assembly-CSharp", "", "Knight");
+        void* cArcher = FindClass("Assembly-CSharp", "", "Archer");
+        void* cStateMachine = FindClass("Assembly-CSharp", "", "StateMachine");
+        if (!cKingdom || !cKnight) return;
+
+        size_t offKnights = FieldOffset(cKingdom, "_knights");
+        if (!offKnights) offKnights = FieldOffset(cKingdom, "knights");
+        void* miSetSide = FindMethod(cKnight, "set_side", 1);
+        if (!offKnights || !miSetSide) return;
+
+        size_t offArchers = FieldOffset(cKnight, "_archers");
+        size_t offDistWall = FieldOffset(cKnight, "_distanceFromWall");
+        size_t offRetWall = FieldOffset(cKnight, "returnToWallTime");
+        size_t offFsm = FieldOffset(cKnight, "_fsm");
+
+        void* fGoToWall = FindField(cKnight, "GoToWall");
+        int stateGoToWall = 1;
+        if (fGoToWall && il2cpp_field_static_get_value) {
+            il2cpp_field_static_get_value(fGoToWall, &stateGoToWall);
+        }
+
+        void* miSetGuardSide = cArcher ? FindMethod(cArcher, "SetGuardSide", 2) : nullptr;
+        void* miGoToState = cStateMachine ? FindMethod(cStateMachine, "GoToState", 1) : nullptr;
+        void* miRankKnights = FindMethod(cKingdom, "RankKnights", 0);
+
+        void* hs = *(void**)((char*)k + offKnights);
+        if (!hs) return;
+        void* hsKlass = *(void**)hs;
+        size_t offSlots = FieldOffset(hsKlass, "m_slots");
+        if (!offSlots) offSlots = FieldOffset(hsKlass, "_slots");
+        size_t offLast = FieldOffset(hsKlass, "m_lastIndex");
+        if (!offLast) offLast = FieldOffset(hsKlass, "_lastIndex");
+
+        int leftCount = 0, rightCount = 0;
+        if (offSlots && offLast) {
+            void* slotsArr = *(void**)((char*)hs + offSlots);
+            int lastIdx = *(int*)((char*)hs + offLast);
+            if (slotsArr && lastIdx > 0) {
+                char* baseSlots = (char*)slotsArr + 0x20;
+                int idx = 0;
+                for (int s = 0; s < lastIdx; ++s) {
+                    char* slot = baseSlots + s * 16;
+                    if (*(int*)(slot + 0) < 0) continue;
+                    void* knight = *(void**)(slot + 8);
+                    if (!knight || !IsUnityObjectAlive(knight)) continue;
+
+                    int target = (idx % 2 == 0) ? -1 : 1;
+                    idx++;
+                    void* args[1] = { &target };
+                    void* exc = nullptr;
+                    il2cpp_runtime_invoke(miSetSide, knight, args, &exc);
+                    if (!exc) {
+                        if (target < 0) leftCount++; else rightCount++;
+                        if (offDistWall) *(float*)((char*)knight + offDistWall) = 0.0f;
+                        if (offRetWall)  *(float*)((char*)knight + offRetWall) = 0.0f;
+
+                        if (offArchers && miSetGuardSide) {
+                            void* archerHs = *(void**)((char*)knight + offArchers);
+                            if (archerHs) {
+                                void* aKlass = *(void**)archerHs;
+                                size_t aOffSlots = FieldOffset(aKlass, "m_slots");
+                                if (!aOffSlots) aOffSlots = FieldOffset(aKlass, "_slots");
+                                size_t aOffLast = FieldOffset(aKlass, "m_lastIndex");
+                                if (!aOffLast) aOffLast = FieldOffset(aKlass, "_lastIndex");
+                                if (aOffSlots && aOffLast) {
+                                    void* aSlotsArr = *(void**)((char*)archerHs + aOffSlots);
+                                    int aLastIdx = *(int*)((char*)archerHs + aOffLast);
+                                    if (aSlotsArr && aLastIdx > 0) {
+                                        char* aBase = (char*)aSlotsArr + 0x20;
+                                        for (int as = 0; as < aLastIdx; ++as) {
+                                            char* aSlot = aBase + as * 16;
+                                            if (*(int*)(aSlot + 0) < 0) continue;
+                                            void* archer = *(void**)(aSlot + 8);
+                                            if (!archer || !IsUnityObjectAlive(archer)) continue;
+                                            int depth = 0;
+                                            void* gArgs[2] = { &target, &depth };
+                                            il2cpp_runtime_invoke(miSetGuardSide, archer, gArgs, nullptr);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (offFsm && miGoToState) {
+                            void* fsm = *(void**)((char*)knight + offFsm);
+                            if (fsm && IsUnityObjectAlive(fsm)) {
+                                void* stArgs[1] = { &stateGoToWall };
+                                il2cpp_runtime_invoke(miGoToState, fsm, stArgs, nullptr);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (miRankKnights) {
+            il2cpp_runtime_invoke(miRankKnights, k, nullptr, nullptr);
+        }
+        LogAction("SquadRally", LogType::Success, "Balanced squads: %d West / %d East (auto-routing reset)", leftCount, rightCount);
     });
 }
 

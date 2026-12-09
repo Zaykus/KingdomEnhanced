@@ -825,8 +825,10 @@ void UpdateMonitorData() {
     void* player = GetCurrentPlayer();
     if (!player) return;
 
-    extern bool g_mapVisible, g_menuVisible;
-    bool uiWantsMapOrRadar = (g_mapVisible || (g_menuVisible && GetActiveTab() == TAB_IDX_MONITOR));
+    extern bool g_mapVisible, g_menuVisible, g_showMonitorHud;
+    bool uiWantsMapOrRadar = ((g_mapVisible && g_config.enableMinimap) || (g_menuVisible && GetActiveTab() == TAB_IDX_MONITOR));
+    bool uiNeedsSnapshot = uiWantsMapOrRadar || g_showMonitorHud || g_config.showTopBarHud;
+    if (!uiNeedsSnapshot) return;
 
     MonitorSnapshot snap;
     snap.playing = true;
@@ -1307,7 +1309,7 @@ void UpdateMonitorData() {
             s_staticPoisCachedForIsland = false;
             s_cachedDynamicEntities.clear();
             s_seededPoiTypes.clear();
-        } else if (steed != s_lastPoiSteed || (now - s_lastPoiTick >= 20000)) {
+        } else if (steed != s_lastPoiSteed || (now - s_lastPoiTick >= 30000)) {
             shouldScanPois = true;
         }
     }

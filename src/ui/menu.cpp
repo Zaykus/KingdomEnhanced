@@ -1082,9 +1082,10 @@ void RenderModMenu() {
             }
 
             DrawSectionHeader(TR("SEC_SQUAD_RALLY"));
-            if (BeginGrid("SquadBtns", 2)) {
-                GridCell(0, 2); if (ImGui::Button(TR("BTN_SQUAD_L2R"), ImVec2(-FLT_MIN, 32))) TransferKnightSquad(-1, 1);
-                GridCell(1, 2); if (ImGui::Button(TR("BTN_SQUAD_R2L"), ImVec2(-FLT_MIN, 32))) TransferKnightSquad(1, -1);
+            if (BeginGrid("SquadBtns", 3)) {
+                GridCell(0, 3); if (ImGui::Button(TR("BTN_SQUAD_L2R"), ImVec2(-FLT_MIN, 32))) TransferKnightSquad(-1, 1);
+                GridCell(1, 3); if (ImGui::Button(TR("BTN_SQUAD_R2L"), ImVec2(-FLT_MIN, 32))) TransferKnightSquad(1, -1);
+                GridCell(2, 3); if (ImGui::Button(TR("BTN_SQUAD_RESET"), ImVec2(-FLT_MIN, 32))) ResetKnightSquadRally();
                 ImGui::EndTable();
             }
 
@@ -1325,6 +1326,11 @@ void RenderModMenu() {
                     SaveConfig();
                     ToastToggle("CHK_PROTECT_MERCHANT", g_config.protectMerchantCamp);
                 }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_MARK_ANY_TREE"), &g_config.markAnyTree)) {
+                    SaveConfig();
+                    ToastToggle("CHK_MARK_ANY_TREE", g_config.markAnyTree);
+                }
                 ImGui::EndTable();
             }
 
@@ -1532,7 +1538,17 @@ void RenderModMenu() {
             ResponsiveSameLine(gBtnW);
             bool lurkerValid = (GetActiveBiomeIndex() == 6);
             if (!lurkerValid) ImGui::BeginDisabled(true);
-            if (ImGui::Button(TR("GREED_LURKER"),    ImVec2(gBtnW, 32))) SpawnEnemyType(14, g_config.spawnUnitCount);
+            {
+                bool lurkerAvail = (GetActiveBiomeIndex() == 5);
+                if (!lurkerAvail) ImGui::BeginDisabled(true);
+                if (ImGui::Button(TR("GREED_LURKER"), ImVec2(gBtnW, 32))) SpawnEnemyType(14, g_config.spawnUnitCount);
+                if (!lurkerAvail) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip("%s", TR("TIP_NOT_AVAIL"));
+                    }
+                }
+            }
             if (!lurkerValid) {
                 ImGui::EndDisabled();
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -1996,6 +2012,12 @@ void RenderModMenu() {
                 if (CheckboxSaved(TR("CHK_PERSIST_SETTINGS"), &g_config.persistAcrossCampaigns)) {
                     LogAction("Settings", LogType::Action, "Save mod options across campaigns %s", g_config.persistAcrossCampaigns ? "ENABLED" : "DISABLED");
                     ToastToggle("CHK_PERSIST_SETTINGS", g_config.persistAcrossCampaigns);
+                    SaveConfig();
+                }
+                GridCell(0, 2);
+                if (CheckboxSaved(TR("CHK_12H_CLOCK"), &g_config.use12HourClock)) {
+                    LogAction("Modules", LogType::Action, "12-Hour Clock (AM/PM) %s", g_config.use12HourClock ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_12H_CLOCK", g_config.use12HourClock);
                     SaveConfig();
                 }
 

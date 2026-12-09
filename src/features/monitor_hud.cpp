@@ -196,7 +196,32 @@ void RenderMonitorHud() {
         if (mins < 0) mins = 0;
         if (mins > 59) mins = 59;
 
-        std::string segTime  = ShapeHudStr("%02d:%02d (%s)", hours, mins, phaseRaw);
+        char clockBuf[32];
+        if (g_config.use12HourClock) {
+            int h12 = hours % 12;
+            if (h12 == 0) h12 = 12;
+            const char* ampm = (hours >= 12) ? "PM" : "AM";
+            snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d %s", h12, mins, ampm);
+        } else {
+            snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", hours, mins);
+        }
+
+        // Compute subtle Nightfall / Dawn countdown from in-game clock (Night starts 20:00, Dawn 05:00)
+        float remHours = 0.0f;
+        const char* nextPhaseRaw = nullptr;
+        if (snap.currentTime >= 5.0f && snap.currentTime < 20.0f) {
+            remHours = 20.0f - snap.currentTime;
+            nextPhaseRaw = TR_RAW("PHASE_NIGHT");
+        } else {
+            remHours = (snap.currentTime >= 20.0f) ? (29.0f - snap.currentTime) : (5.0f - snap.currentTime);
+            nextPhaseRaw = TR_RAW("PHASE_DAY");
+        }
+        int remH = (int)remHours;
+        int remM = (int)((remHours - (float)remH) * 60.0f);
+        if (remM < 0) remM = 0;
+        if (remM > 59) remM = 59;
+
+        std::string segTime  = ShapeHudStr("%s (%s · %s %dh%02dm)", clockBuf, phaseRaw, nextPhaseRaw, remH, remM);
         std::string segDay   = ShapeHudStr("%s %d  ·  %s", TR_RAW("LBL_DAY_WORD"), snap.day, seasonRaw);
         std::string segBM;
         if (!g_config.bloodMoonDisabled && snap.daysUntilBloodMoon >= 0) {
@@ -356,8 +381,23 @@ void RenderMonitorHud() {
     const char* headerTitle = TR("HUD_TITLE");
     DrawShadowText(dl, startX, startY, IM_COL32(222, 186, 115, 255), headerTitle);
 
-    std::string headerSub = ShapeHudStr("%s %d   /   %s %d   /   %s - %s",
-             TR_RAW("LBL_ISLAND_WORD"), snap.island, TR_RAW("LBL_DAY_WORD"), snap.day, phaseRaw, seasonRaw);
+    int monH = (int)snap.currentTime;
+    if (monH < 0) monH = 0;
+    if (monH > 23) monH = monH % 24;
+    int monM = (int)((snap.currentTime - (float)((int)snap.currentTime)) * 60.0f);
+    if (monM < 0) monM = 0;
+    if (monM > 59) monM = 59;
+    char monClock[32];
+    if (g_config.use12HourClock) {
+        int h12 = monH % 12;
+        if (h12 == 0) h12 = 12;
+        snprintf(monClock, sizeof(monClock), "%02d:%02d %s", h12, monM, (monH >= 12) ? "PM" : "AM");
+    } else {
+        snprintf(monClock, sizeof(monClock), "%02d:%02d", monH, monM);
+    }
+
+    std::string headerSub = ShapeHudStr("%s %d   /   %s %d   /   %s (%s) - %s",
+             TR_RAW("LBL_ISLAND_WORD"), snap.island, TR_RAW("LBL_DAY_WORD"), snap.day, monClock, phaseRaw, seasonRaw);
     DrawShadowText(dl, startX, startY + 22.0f * scale, IM_COL32(166, 186, 196, 255), headerSub.c_str());
 
     // 1px separator line

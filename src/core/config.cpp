@@ -107,6 +107,7 @@ void LoadConfig() {
     extern bool g_showMonitorHud;
     g_showMonitorHud = g_config.showMonitorHud;
     g_config.showTopBarHud     = GetPrivateProfileIntA("Modules", "ShowTopBarHud", 1, g_iniPath) != 0;
+    g_config.use12HourClock    = GetPrivateProfileIntA("Modules", "Use12HourClock", 0, g_iniPath) != 0;
     g_config.topBarKey         = GetPrivateProfileIntA("Keybinds", "TopBarKey", VK_F5, g_iniPath);
     GetPrivateProfileStringA("Modules", "TopBarAlpha", "0.35", buf, sizeof(buf), g_iniPath);
     g_config.topBarAlpha = (float)atof(buf);
@@ -264,6 +265,7 @@ void LoadConfig() {
     g_config.instantCastle        = GetPrivateProfileIntA("Lab", "InstantCastle", 0, g_iniPath) != 0;
     g_config.instantDaySkip       = GetPrivateProfileIntA("Lab", "InstantDaySkip", 0, g_iniPath) != 0;
     g_config.autoChopTrees        = GetPrivateProfileIntA("Lab", "AutoChopTrees", 0, g_iniPath) != 0;
+    g_config.markAnyTree          = GetPrivateProfileIntA("Lab", "MarkAnyTree", 0, g_iniPath) != 0;
     g_config.protectCampsWhenClearing = GetPrivateProfileIntA("Lab", "ProtectCampsWhenClearing", 1, g_iniPath) != 0;
     g_config.protectMerchantCamp = GetPrivateProfileIntA("Lab", "ProtectMerchantCamp", 1, g_iniPath) != 0;
 
@@ -432,13 +434,14 @@ void SaveConfig(bool explicitSave) {
         g_config.dropCoinCount, g_config.dropGemCount);
 #endif
 
-    fprintf(f, "[Modules]\nEnableMinimap=%d\nEnableStaminaBar=%d\nStaminaStyle=%d\nStaminaPosMode=%d\nShowMonitorHud=%d\nShowTopBarHud=%d\nTopBarAlpha=%.2f\nShowNotifications=%d\nAlwaysShowCursor=%d\nAutoBankOverflow=%d\nAutoSweepCoinsToBank=%d\nEnableHotkeys=%d\nBoldFont=%d\nVerboseLogs=%d\nUIScale=%.2f\nFontScale=%.2f\nPersistAcrossCampaigns=%d\n\n",
+    fprintf(f, "[Modules]\nEnableMinimap=%d\nEnableStaminaBar=%d\nStaminaStyle=%d\nStaminaPosMode=%d\nShowMonitorHud=%d\nShowTopBarHud=%d\nUse12HourClock=%d\nTopBarAlpha=%.2f\nShowNotifications=%d\nAlwaysShowCursor=%d\nAutoBankOverflow=%d\nAutoSweepCoinsToBank=%d\nEnableHotkeys=%d\nBoldFont=%d\nVerboseLogs=%d\nUIScale=%.2f\nFontScale=%.2f\nPersistAcrossCampaigns=%d\n\n",
         g_config.enableMinimap ? 1 : 0,
         g_config.enableStaminaBar ? 1 : 0,
         g_config.staminaStyle,
         g_config.staminaPosMode,
         g_config.showMonitorHud ? 1 : 0,
         g_config.showTopBarHud ? 1 : 0,
+        g_config.use12HourClock ? 1 : 0,
         g_config.topBarAlpha,
         g_config.showNotifications ? 1 : 0,
         g_config.alwaysShowCursor ? 1 : 0,
@@ -491,7 +494,7 @@ void SaveConfig(bool explicitSave) {
         g_config.builderEfficiency,
         g_config.largerCamps ? 1 : 0);
 
-    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nAutoRepairWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nAutoFeedMount=%d\nAutoPayShrines=%d\nBuffAuraDuration=%.2f\n\n",
+    fprintf(f, "[Lab]\nBloodMoonDisabled=%d\nIndestructibleWalls=%d\nAutoRepairWalls=%d\nLockSummer=%d\nClearWeather=%d\nCoinsStayDry=%d\nArcherFireArrows=%d\nArcherFireBoost=%d\nArcherFireRate=%.2f\nBerserkerRage=%d\nNinjaSpeedBoost=%d\nEliteKnights=%d\nKnightMaxArchers=%d\nKnightCoinCapacity=%d\nKnightShieldHp=%d\nRapidCitizenHousing=%d\nFarmOutputBoost=%d\nTowerFireBoost=%d\nTowerFireRate=%.2f\nAnimalSpawnBoost=%d\nInstantCastle=%d\nInstantDaySkip=%d\nAutoChopTrees=%d\nMarkAnyTree=%d\nProtectCampsWhenClearing=%d\nProtectMerchantCamp=%d\nRecruitCap=%d\nBallistaBoost=%d\nBallistaReloadMult=%.2f\nBallistaFlightMult=%.2f\nCatapultBoost=%d\nCatapultFireBarrels=%d\nCatapultReloadMult=%.2f\nCatapultFlightMult=%.2f\nSpaceBoulderSpeed=%.1f\nChargeDmgBoost=%d\nAutoFeedMount=%d\nAutoPayShrines=%d\nBuffAuraDuration=%.2f\n\n",
         g_config.bloodMoonDisabled ? 1 : 0,
         g_config.indestructibleWalls ? 1 : 0,
         g_config.autoRepairWalls ? 1 : 0,
@@ -515,6 +518,7 @@ void SaveConfig(bool explicitSave) {
         g_config.instantCastle ? 1 : 0,
         g_config.instantDaySkip ? 1 : 0,
         g_config.autoChopTrees ? 1 : 0,
+        g_config.markAnyTree ? 1 : 0,
         g_config.protectCampsWhenClearing ? 1 : 0,
         g_config.protectMerchantCamp ? 1 : 0,
         g_config.recruitCap,
@@ -667,6 +671,7 @@ static void ResetGameplayConfigForPreset() {
     g_config.clearWeather = false;
     g_config.instantDaySkip = false;
     g_config.autoChopTrees = false;
+    g_config.markAnyTree = false;
     g_config.rapidCitizenHousing = false;
     g_config.animalSpawnBoost = false;
     g_config.recruitCap = 0;

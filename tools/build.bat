@@ -153,10 +153,11 @@ echo =======================================================
     -Wl,--dynamicbase -Wl,--nxcompat -Wl,--high-entropy-va -s ^
     -ldxguid -lshlwapi -ld3d11 -ld3d12 -ldxgi -lwinhttp
 
-if %ERRORLEVEL% neq 0 (
+set GXX_ERR=!ERRORLEVEL!
+if !GXX_ERR! neq 0 (
     echo.
-    echo [FAILURE] [%CH_NAME%] Build failed with error code %ERRORLEVEL%
-    exit /b %ERRORLEVEL%
+    echo [FAILURE] [%CH_NAME%] Build failed with error code !GXX_ERR!
+    exit /b !GXX_ERR!
 )
 
 echo [SUCCESS] built "%CH_OUT%"

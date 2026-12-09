@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <cstdio>
 #include "il2cpp.h"
+#include "i18n.h"
 
 ImFont* g_fontDefault = nullptr;
 ImFont* g_fontDefaultBold = nullptr;
@@ -45,13 +46,13 @@ void LoadAllFonts() {
         0
     };
 
-    // Compact Simplified Chinese ranges (~2,500 common glyphs + extra mod chars like 忒)
-    // Cuts atlas build from 41,804 glyphs (4096x4096, ~1s freeze) to ~5,000 glyphs (~8x faster!)
+    // Compact Simplified Chinese ranges (~2,500 common glyphs + EVERY Chinese character in i18n/catalog)
+    // Cuts atlas build from 41,804 glyphs (4096x4096, ~1s freeze) to ~3,000 glyphs (~7x faster, 0 missing chars!)
     static ImVector<ImWchar> s_chineseRanges;
     if (s_chineseRanges.empty()) {
         ImFontGlyphRangesBuilder builder;
         builder.AddRanges(io.Fonts->GetGlyphRangesChineseSimplifiedCommon());
-        builder.AddText("忒弩炮投石车神像隐士小屋游民营地贪婪");
+        builder.AddText(GetAllChineseGlyphText().c_str());
         builder.BuildRanges(&s_chineseRanges);
     }
     const ImWchar* chineseRanges = s_chineseRanges.Data;

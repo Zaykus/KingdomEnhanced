@@ -67,6 +67,8 @@ jobs:
       - name: Package Pre-Release & Generate Changelog
         if: ${{ github.event_name != 'pull_request' }}
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
           $dllPath = "build/public/version.dll"
@@ -93,8 +95,9 @@ jobs:
             $rawLog = git log -n 20 --no-merges --pretty=format:"%h%x1f%s%x1f%b%x1e"
           }
 
-          $featItems = New-Object System.Collections.Generic.List[string]
-          $fixItems  = New-Object System.Collections.Generic.List[string]
+          $featItems  = New-Object System.Collections.Generic.List[string]
+          $fixItems   = New-Object System.Collections.Generic.List[string]
+          $perfItems  = New-Object System.Collections.Generic.List[string]
           $otherItems = New-Object System.Collections.Generic.List[string]
 
           $cleanIssues = {
@@ -112,6 +115,17 @@ jobs:
             return $s.Substring(0, 1).ToUpper() + $s.Substring(1)
           }
 
+          $routeBullet = {
+            param([string]$text, [object]$defaultList)
+            if ($text -match '(?i)\b(optimiz|performance|stutter|buffered|fps|cpu|cache|faster|trim off-screen)\b') {
+              return $perfItems
+            }
+            if ($text -match '(?i)\b(fix|fixed|bug|crash|stuck|garbled|guard|prevent|restore|harden|fallback)\b') {
+              return $fixItems
+            }
+            return $defaultList
+          }
+
           $recSep = [char]0x1e
           $fldSep = [char]0x1f
           $records = ($rawLog -join "`n") -split [regex]::Escape($recSep)
@@ -125,11 +139,18 @@ jobs:
             $body = if ($parts.Length -ge 3) { $parts[2].Trim() } else { "" }
 
             $targetList = $otherItems
+            $isFeatOrFix = $false
             if ($subj -match '^(?i)feat(?:\([^)]*\))?:\s*(.+)$') {
               $targetList = $featItems
+              $isFeatOrFix = $true
               $subj = $Matches[1].Trim()
-            } elseif ($subj -match '^(?i)(?:fix|perf)(?:\([^)]*\))?:\s*(.+)$') {
+            } elseif ($subj -match '^(?i)perf(?:\([^)]*\))?:\s*(.+)$') {
+              $targetList = $perfItems
+              $isFeatOrFix = $true
+              $subj = $Matches[1].Trim()
+            } elseif ($subj -match '^(?i)fix(?:\([^)]*\))?:\s*(.+)$') {
               $targetList = $fixItems
+              $isFeatOrFix = $true
               $subj = $Matches[1].Trim()
             } elseif ($subj -match '^(?i)(?:ci|chore|docs|release)(?:\([^)]*\))?:\s*(.+)$') {
               $targetList = $otherItems
@@ -145,15 +166,16 @@ jobs:
               foreach ($b in $bodyBullets) {
                 $item = (& $cleanIssues ($b -replace '^\s*[-*]\s+', ''))
                 if ($item) {
+                  $dest = & $routeBullet $item $targetList
                   $item = & $capFirst $item
-                  $targetList.Add("- $item (``$sha``)")
+                  $dest.Add("- $item (``$sha``)")
                 }
               }
             } else {
               $cleanedSubj = (& $cleanIssues $subj)
-              # If a single-line feat/fix subject lists multiple comma-separated items (outside parentheses), split each onto its own bullet
+              # If a single-line feat/fix/perf subject lists multiple comma-separated items (outside parentheses), split each onto its own bullet
               $subItems = @($cleanedSubj)
-              if (($targetList -eq $featItems -or $targetList -eq $fixItems) -and $cleanedSubj -match ',(?![^(]*\))') {
+              if ($isFeatOrFix -and $cleanedSubj -match ',(?![^(]*\))') {
                 $splitRaw = [regex]::Split($cleanedSubj, ',\s*(?:and\s+)?(?![^(]*\))')
                 $expanded = @()
                 foreach ($seg in $splitRaw) {
@@ -163,9 +185,10 @@ jobs:
                 if ($expanded.Count -gt 1) { $subItems = $expanded }
               }
               foreach ($si in $subItems) {
+                $dest = & $routeBullet $si $targetList
                 $item = & $capFirst $si
                 if ($item) {
-                  $targetList.Add("- $item (``$sha``)")
+                  $dest.Add("- $item (``$sha``)")
                 }
               }
             }
@@ -178,8 +201,13 @@ jobs:
             $sections.Add("")
           }
           if ($fixItems.Count -gt 0) {
-            $sections.Add("#### Bug Fixes & Performance")
+            $sections.Add("#### Bug Fixes")
             $sections.Add(($fixItems -join "`n"))
+            $sections.Add("")
+          }
+          if ($perfItems.Count -gt 0) {
+            $sections.Add("#### Performance & Optimizations")
+            $sections.Add(($perfItems -join "`n"))
             $sections.Add("")
           }
           if ($otherItems.Count -gt 0) {
@@ -192,6 +220,23 @@ jobs:
             $sections.Add("")
           }
 
+          # Automatically include any currently open GitHub issues under Known Issues
+          $knownSection = ""
+          try {
+            $openJson = gh issue list --state open --limit 10 --json number,title 2>$null
+            if ($LASTEXITCODE -eq 0 -and $openJson) {
+              $openIssues = $openJson | ConvertFrom-Json
+              if ($openIssues -and $openIssues.Count -gt 0) {
+                $kiLines = New-Object System.Collections.Generic.List[string]
+                $kiLines.Add("#### Known Issues")
+                foreach ($oi in $openIssues) {
+                  $kiLines.Add("- #$($oi.number): $($oi.title)")
+                }
+                $knownSection = "`n" + ($kiLines -join "`n") + "`n"
+              }
+            }
+          } catch {}
+
           $notes = @(
             "## Kingdom Enhanced — Automated Pre-Release (``dev-latest``)"
             ""
@@ -202,7 +247,7 @@ jobs:
             ""
             "### $headerRange"
             ""
-            ($sections -join "`n").TrimEnd()
+            ($sections -join "`n").TrimEnd() + $knownSection
             ""
             "### Installation"
             "1. Download ``KingdomEnhanced-dev-latest.zip`` below."

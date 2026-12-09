@@ -26,3 +26,4 @@ const char* TR_RAW(const char* key);
 std::string TR_FMT(const char* key, ...);
 
 const char* GetLanguageName(Lang lang);
+const std::string& GetAllChineseGlyphText();

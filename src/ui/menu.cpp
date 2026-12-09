@@ -1307,10 +1307,11 @@ void RenderModMenu() {
             }
 
             ImGui::Spacing();
-            if (BeginGrid("ForestBtns", 3)) {
-                GridCell(0, 3); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
-                GridCell(1, 3); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
-                GridCell(2, 3); if (ImGui::Button(TR("BTN_UNMARK_TREES"),       ImVec2(-FLT_MIN, 32))) UnmarkMarkedTrees();
+            if (BeginGrid("ForestBtns", 2)) {
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
+                GridCell(1, 2); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
+                GridCell(0, 2); if (ImGui::Button(TR("BTN_UNMARK_TREES"),       ImVec2(-FLT_MIN, 32))) UnmarkMarkedTrees();
+                GridCell(1, 2); if (ImGui::Button(TR("BTN_CANCEL_BUILD"),       ImVec2(-FLT_MIN, 32))) CancelNearestConstruction();
                 ImGui::EndTable();
             }
             if (BeginGrid("ForestChks", 2)) {

@@ -1364,6 +1364,102 @@ static void hk_WorkerSetCurrentWork(void* self, void* work, const void* mi) {
     }
 }
 
+struct PendingBuildingUndo {
+    int     prefabId = -1;
+    Vector3 pos{};
+    void*   parent = nullptr;
+    int     paidCoins = 0;
+};
+static std::vector<PendingBuildingUndo> s_pendingBuildingUndos;
+
+static void RecordPayableUpgradeUndo(void* self) {
+    if (g_isExiting || !g_isGamePlaying || !IsUnityObjectAlive(self) ||
+        !fn_get_gameObject || !fn_GetComponent || !fn_get_transform || !fn_get_position) return;
+
+    static void*  s_typePrefabID = nullptr;
+    static size_t s_offPrefabId = 0;
+    static size_t s_offPayPrice = 0;
+    static size_t s_offPayCurrency = 0;
+    static void*  s_miGetParent = nullptr;
+    static bool   s_puUndoInited = false;
+    if (!s_puUndoInited) {
+        void* cPID = FindClass("Assembly-CSharp", "", "PrefabID");
+        if (cPID) {
+            s_typePrefabID = il2cpp_type_get_object(il2cpp_class_get_type(cPID));
+            s_offPrefabId = FieldOffset(cPID, "prefabID");
+        }
+        void* cPay = FindClass("Assembly-CSharp", "", "Payable");
+        if (cPay) {
+            s_offPayPrice = FieldOffset(cPay, "price");
+            s_offPayCurrency = FieldOffset(cPay, "currencyType");
+        }
+        void* cTr = FindClass("UnityEngine.CoreModule", "UnityEngine", "Transform");
+        if (cTr) s_miGetParent = FindMethod(cTr, "get_parent", 0);
+        s_puUndoInited = true;
+    }
+
+    if (!s_typePrefabID || !s_offPrefabId) return;
+
+    // Walk up Transform parents (up to 4 levels) to locate PrefabID in case PayableUpgrade is on a child GO
+    void* tr = fn_get_transform(self, mi_get_transform);
+    void* curTr = tr;
+    void* pidComp = nullptr;
+    void* targetTr = tr;
+    typedef void* (*t_getParent)(void*, const void*);
+    auto fnGetParent = s_miGetParent ? (t_getParent)MethodPtr(s_miGetParent) : nullptr;
+    for (int depth = 0; depth < 4 && curTr && IsUnityObjectAlive(curTr); depth++) {
+        void* go = fn_get_gameObject(curTr, mi_get_gameObject);
+        void* comp = go ? fn_GetComponent(go, s_typePrefabID, mi_GetComponent) : nullptr;
+        if (comp && IsUnityObjectAlive(comp)) {
+            pidComp = comp;
+            targetTr = curTr;
+            break;
+        }
+        curTr = fnGetParent ? fnGetParent(curTr, s_miGetParent) : nullptr;
+    }
+
+    if (!pidComp || !targetTr) return;
+
+    int pid = *(int*)((char*)pidComp + s_offPrefabId);
+    // Exclude Castle0..Castle7 (0..6, 48) so the player can never accidentally soft-lock Town Center
+    bool isCastle = (pid >= 0 && pid <= 6) || (pid == 48);
+    int cType = s_offPayCurrency ? *(int*)((char*)self + s_offPayCurrency) : 0; // 0 = Coins
+    if (pid >= 0 && !isCastle && cType == 0) {
+        int paid = g_config.oneCoinEverything ? 1 : (s_offPayPrice ? *(int*)((char*)self + s_offPayPrice) : 0);
+        if (paid < 0) paid = 0;
+        PendingBuildingUndo entry{};
+        entry.prefabId = pid;
+        entry.pos = fn_get_position(targetTr, mi_get_position);
+        entry.paidCoins = paid;
+        entry.parent = fnGetParent ? fnGetParent(targetTr, s_miGetParent) : nullptr;
+
+        // Replace any older entry at the same X position
+        s_pendingBuildingUndos.erase(
+            std::remove_if(s_pendingBuildingUndos.begin(), s_pendingBuildingUndos.end(),
+                [&](const PendingBuildingUndo& e) { return std::abs(e.pos.x - entry.pos.x) < 2.5f; }),
+            s_pendingBuildingUndos.end());
+        if (s_pendingBuildingUndos.size() >= 64) {
+            s_pendingBuildingUndos.erase(s_pendingBuildingUndos.begin());
+        }
+        s_pendingBuildingUndos.push_back(entry);
+        LogVerbose("CancelBuild", "Recorded building undo: prefabID=%d x=%.1f paid=%d", pid, entry.pos.x, paid);
+    }
+}
+
+typedef void (*t_PayableUpgradePay)(void* self, const void* mi);
+static t_PayableUpgradePay o_PayableUpgradePay = nullptr;
+static t_PayableUpgradePay o_PayableUpgradeNow = nullptr;
+
+static void hk_PayableUpgradePay(void* self, const void* mi) {
+    RecordPayableUpgradeUndo(self);
+    if (o_PayableUpgradePay) o_PayableUpgradePay(self, mi);
+}
+
+static void hk_PayableUpgradeNow(void* self, const void* mi) {
+    RecordPayableUpgradeUndo(self);
+    if (o_PayableUpgradeNow) o_PayableUpgradeNow(self, mi);
+}
+
 typedef bool (*t_PayableTreeCan)(void* self, void* player, const void* mi);
 static t_PayableTreeCan o_PayableTreeCanSelect = nullptr;
 static t_PayableTreeCan o_PayableTreeCanPay = nullptr;
@@ -1601,6 +1697,24 @@ static int hk_PayableGetPlayerPrice(void* self, void* player, const void* mi) {
     return o_PayableGetPlayerPrice ? o_PayableGetPlayerPrice(self, player, mi) : 1;
 }
 
+typedef Vector3 (*t_PayableFloatingCoinPos)(void* self, int coinIndex, const void* mi);
+static t_PayableFloatingCoinPos o_PayableFloatingCoinPos = nullptr;
+
+static Vector3 hk_PayableFloatingCoinPos(void* self, int coinIndex, const void* mi) {
+    if (!o_PayableFloatingCoinPos) return { 0.0f, 0.0f, 0.0f };
+    if (IsOneCoinEligiblePayable(self) && s_off_payablePrice) {
+        int* pPrice = (int*)((char*)self + s_off_payablePrice);
+        int saved = *pPrice;
+        if (saved > 1) {
+            *pPrice = 1;
+            Vector3 res = o_PayableFloatingCoinPos(self, coinIndex, mi);
+            *pPrice = saved;
+            return res;
+        }
+    }
+    return o_PayableFloatingCoinPos(self, coinIndex, mi);
+}
+
 static void hk_PayableSelect(void* self, void* player, const void* mi) {
     if (!o_PayableSelect) return;
     if (IsOneCoinEligiblePayable(self) && s_off_payablePrice) {
@@ -1761,6 +1875,7 @@ void InitFeatures() {
         // NOTE: Do NOT hook Payable.get_Price (4-byte getter folded by MSVC /OPT:ICF onto unrelated UI/Menu getters!)
         HookMethod(cPayableHook, "GetPlayerPrice", 1, (void*)hk_PayableGetPlayerPrice, (void**)&o_PayableGetPlayerPrice);
         HookMethod(cPayableHook, "Select",         1, (void*)hk_PayableSelect,         (void**)&o_PayableSelect);
+        HookMethod(cPayableHook, "FloatingCoinPosition", 1, (void*)hk_PayableFloatingCoinPos, (void**)&o_PayableFloatingCoinPos);
         Log("InitFeatures: Payable 1-Coin hooks installed (priceOff=0x%zx curOff=0x%zx)",
             s_off_payablePrice, s_off_payableCurrency);
     }
@@ -1782,6 +1897,13 @@ void InitFeatures() {
         HookMethod(cPayableTreeHook, "CanSelect", 1, (void*)hk_PayableTreeCanSelect, (void**)&o_PayableTreeCanSelect);
         HookMethod(cPayableTreeHook, "CanPay", 1, (void*)hk_PayableTreeCanPay, (void**)&o_PayableTreeCanPay);
         Log("InitFeatures: PayableTree.CanSelect/CanPay hooked (Mark Any Tree)");
+    }
+
+    void* cPayableUpgradeHook = FindClass("Assembly-CSharp", "", "PayableUpgrade");
+    if (cPayableUpgradeHook) {
+        HookMethod(cPayableUpgradeHook, "Pay", 0, (void*)hk_PayableUpgradePay, (void**)&o_PayableUpgradePay);
+        HookMethod(cPayableUpgradeHook, "UpgradeNow", 0, (void*)hk_PayableUpgradeNow, (void**)&o_PayableUpgradeNow);
+        Log("InitFeatures: PayableUpgrade.Pay/UpgradeNow hooked (Cancel Construction & Refund)");
     }
 
     void* cBiomeAssets = FindClass("Assembly-CSharp", "", "BiomeSpecificAssets");
@@ -3200,7 +3322,8 @@ void DropShield() {
 
 // ── Catapult Boulder Launch ─────────────────────────────────────────────────
 static void* FindBoulderPrefab() {
-    if (s_cachedBoulderPrefab) return s_cachedBoulderPrefab;
+    if (s_cachedBoulderPrefab && IsUnityObjectAlive(s_cachedBoulderPrefab)) return s_cachedBoulderPrefab;
+    s_cachedBoulderPrefab = nullptr;
 
     // 1. Check Catapult instances in scene
     if (g_typeCatapult && fn_FindAll && off_catapultBoulderPrefab) {
@@ -3209,17 +3332,17 @@ static void* FindBoulderPrefab() {
             unsigned n = il2cpp_array_length(cArr);
             void** items = (void**)((char*)cArr + 0x20);
             for (unsigned i = 0; i < n; i++) {
-                if (!items[i]) continue;
+                if (!items[i] || !IsUnityObjectAlive(items[i])) continue;
                 void* prefab = *(void**)((char*)items[i] + off_catapultBoulderPrefab);
-                if (prefab) {
+                if (prefab && IsUnityObjectAlive(prefab)) {
                     s_cachedBoulderPrefab = prefab;
                     return prefab;
                 }
                 if (off_catapultBoulderData) {
                     void* bd = *(void**)((char*)items[i] + off_catapultBoulderData);
-                    if (bd && off_bdBoulder) {
+                    if (bd && IsUnityObjectAlive(bd) && off_bdBoulder) {
                         void* p = *(void**)((char*)bd + off_bdBoulder);
-                        if (p) {
+                        if (p && IsUnityObjectAlive(p)) {
                             s_cachedBoulderPrefab = p;
                             return p;
                         }
@@ -3236,9 +3359,9 @@ static void* FindBoulderPrefab() {
             unsigned n = il2cpp_array_length(bdArr);
             void** items = (void**)((char*)bdArr + 0x20);
             for (unsigned i = 0; i < n; i++) {
-                if (!items[i]) continue;
+                if (!items[i] || !IsUnityObjectAlive(items[i])) continue;
                 void* prefab = *(void**)((char*)items[i] + off_bdBoulder);
-                if (prefab) {
+                if (prefab && IsUnityObjectAlive(prefab)) {
                     s_cachedBoulderPrefab = prefab;
                     return prefab;
                 }
@@ -3352,7 +3475,8 @@ static int GetPlayerFacingDirection() {
 
 static void DoLaunchBoulder() {
     EnsureAttached();
-    if (!IsGamePlaying() || !g_currentPlayer) {
+    void* player = GetCurrentPlayer();
+    if (!IsGamePlaying() || !player || !IsUnityObjectAlive(player)) {
         LogAction("Catapult", LogType::Error, "Cannot launch boulder: Game not playing or player null");
         return;
     }
@@ -3361,8 +3485,11 @@ static void DoLaunchBoulder() {
         return;
     }
 
-    void* tr = fn_get_transform(g_currentPlayer, mi_get_transform);
-    if (!tr) return;
+    void* tr = fn_get_transform(player, mi_get_transform);
+    if (!tr || !IsUnityObjectAlive(tr)) {
+        LogAction("Catapult", LogType::Error, "Cannot launch boulder: Player transform unavailable");
+        return;
+    }
     Vector3 pos = fn_get_position(tr, mi_get_position);
 
     float facing = (float)GetPlayerFacingDirection();
@@ -3377,8 +3504,17 @@ static void DoLaunchBoulder() {
     }
 
     void* spawned = fn_SpawnGO(prefab, pos, Quaternion{ 0, 0, 0, 1 }, nullptr, true, true, false, mi_SpawnGO);
-    if (!spawned) spawned = fn_SpawnGO(prefab, pos, Quaternion{ 0, 0, 0, 1 }, nullptr, false, false, true, mi_SpawnGO);
-    if (!spawned) {
+    if (!spawned || !IsUnityObjectAlive(spawned)) spawned = fn_SpawnGO(prefab, pos, Quaternion{ 0, 0, 0, 1 }, nullptr, false, false, true, mi_SpawnGO);
+    if (!spawned || !IsUnityObjectAlive(spawned)) {
+        // Cached prefab may have gone stale across island transition; clear cache and retry once
+        s_cachedBoulderPrefab = nullptr;
+        prefab = FindBoulderPrefab();
+        if (prefab) {
+            spawned = fn_SpawnGO(prefab, pos, Quaternion{ 0, 0, 0, 1 }, nullptr, true, true, false, mi_SpawnGO);
+            if (!spawned || !IsUnityObjectAlive(spawned)) spawned = fn_SpawnGO(prefab, pos, Quaternion{ 0, 0, 0, 1 }, nullptr, false, false, true, mi_SpawnGO);
+        }
+    }
+    if (!spawned || !IsUnityObjectAlive(spawned)) {
         LogAction("Catapult", LogType::Error, "Failed to spawn boulder GameObject");
         return;
     }
@@ -3413,7 +3549,7 @@ static void DoLaunchBoulder() {
             }
         }
 
-        void* playerGO = fn_get_gameObject ? fn_get_gameObject(g_currentPlayer, mi_get_gameObject) : nullptr;
+        void* playerGO = fn_get_gameObject ? fn_get_gameObject(player, mi_get_gameObject) : nullptr;
         float flightSpeed = (g_config.spaceBoulderSpeed >= 5.0f && g_config.spaceBoulderSpeed <= 100.0f) ? g_config.spaceBoulderSpeed : 16.0f;
         float lift = 0.0f; // Laser-straight horizontal flight instead of going up
         Vector2 force = { facing * flightSpeed, lift };
@@ -3747,15 +3883,68 @@ void UpdateInstantBuild() {
     s_lastState = true;
 
     if (!fn_FindAll) return;
-    if (!justEnabled && (now - s_lastScanTick < 5000)) {
+    if (!justEnabled && (now - s_lastScanTick < 1500)) {
         return;
     }
     s_lastScanTick = now;
 
+    // 0. Scan active Scaffolding instances first (catches constructions already started BEFORE Instant Build was enabled!)
+    static void* tScaff = nullptr;
+    static void* mi_ScaffGetBuilding = nullptr;
+    static void* mi_ScaffCompleteRemove = nullptr;
+    static bool s_scaffInit = false;
+    if (!s_scaffInit) {
+        void* cScaff = FindClass("Assembly-CSharp", "", "Scaffolding");
+        if (cScaff) {
+            tScaff = il2cpp_type_get_object(il2cpp_class_get_type(cScaff));
+            mi_ScaffGetBuilding = FindMethod(cScaff, "get_Building", 0);
+            mi_ScaffCompleteRemove = FindMethod(cScaff, "CompleteAndRemove", 0);
+        }
+        s_scaffInit = true;
+    }
+    if (tScaff && fn_GetComponent) {
+        void* arr = fn_FindAll(tScaff, mi_FindAll);
+        if (arr) {
+            unsigned n = il2cpp_array_length(arr);
+            void** items = (void**)((char*)arr + 0x20);
+            for (unsigned i = 0; i < n; ++i) {
+                void* scaff = items[i];
+                if (!scaff || !IsUnityObjectAlive(scaff)) continue;
+                void* bGo = nullptr;
+                if (mi_ScaffGetBuilding) {
+                    void* exc = nullptr;
+                    bGo = il2cpp_runtime_invoke(mi_ScaffGetBuilding, scaff, nullptr, &exc);
+                    if (exc) bGo = nullptr;
+                }
+                bool completed = false;
+                if (bGo && IsUnityObjectAlive(bGo)) {
+                    if (tCBC && mi_ForceComplete) {
+                        void* cbc = fn_GetComponent(bGo, tCBC, mi_GetComponent);
+                        if (cbc && IsUnityObjectAlive(cbc)) {
+                            void* exc = nullptr;
+                            il2cpp_runtime_invoke(mi_ForceComplete, cbc, nullptr, &exc);
+                            if (!exc) completed = true;
+                        }
+                    }
+                    if (!completed && tWB && mi_CompleteConstruction) {
+                        void* wb = fn_GetComponent(bGo, tWB, mi_GetComponent);
+                        if (wb && IsUnityObjectAlive(wb)) {
+                            void* exc = nullptr;
+                            il2cpp_runtime_invoke(mi_CompleteConstruction, wb, nullptr, &exc);
+                            if (!exc) completed = true;
+                        }
+                    }
+                }
+                if (!completed && mi_ScaffCompleteRemove) {
+                    void* exc = nullptr;
+                    il2cpp_runtime_invoke(mi_ScaffCompleteRemove, scaff, nullptr, &exc);
+                }
+            }
+        }
+    }
+
     // 1. Scan WorkableBuilding instances currently under construction
-    typedef bool (*t_GetBoolMethod)(void*, const void*);
     if (tWB && mi_CompleteConstruction && mi_get_UnderConstruction) {
-        t_GetBoolMethod fnUnderConst = (t_GetBoolMethod)MethodPtr(mi_get_UnderConstruction);
         void* arr = fn_FindAll(tWB, mi_FindAll);
         if (arr) {
             unsigned n = il2cpp_array_length(arr);
@@ -3763,19 +3952,19 @@ void UpdateInstantBuild() {
             for (unsigned i = 0; i < n; ++i) {
                 void* wb = items[i];
                 if (!wb || !IsUnityObjectAlive(wb)) continue;
-                bool underConst = fnUnderConst ? fnUnderConst(wb, mi_get_UnderConstruction) : false;
+                void* exc = nullptr;
+                void* res = il2cpp_runtime_invoke(mi_get_UnderConstruction, wb, nullptr, &exc);
+                bool underConst = (!exc && res && *(bool*)il2cpp_object_unbox(res));
                 if (underConst) {
-                    void* exc = nullptr;
-                    il2cpp_runtime_invoke(mi_CompleteConstruction, wb, nullptr, &exc);
+                    void* exc2 = nullptr;
+                    il2cpp_runtime_invoke(mi_CompleteConstruction, wb, nullptr, &exc2);
                 }
             }
         }
     }
 
     // 2. Scan ConstructionBuildingComponent instances - ONLY force complete if actively needing work!
-    // This prevents playing repetitive build completion fanfares/sounds on already finished structures.
     if (tCBC && mi_ForceComplete) {
-        t_GetBoolMethod fnNeedsMoreWork = mi_get_NeedsMoreWork ? (t_GetBoolMethod)MethodPtr(mi_get_NeedsMoreWork) : nullptr;
         void* arr = fn_FindAll(tCBC, mi_FindAll);
         if (arr) {
             unsigned n = il2cpp_array_length(arr);
@@ -3784,17 +3973,17 @@ void UpdateInstantBuild() {
                 void* cbc = items[i];
                 if (!cbc || !IsUnityObjectAlive(cbc)) continue;
 
-                if (fnNeedsMoreWork) {
-                    if (!fnNeedsMoreWork(cbc, mi_get_NeedsMoreWork)) {
-                        continue; // Already completely built; skip to prevent audio spam
-                    }
+                bool needsWork = false;
+                if (mi_get_NeedsMoreWork) {
+                    void* exc = nullptr;
+                    void* res = il2cpp_runtime_invoke(mi_get_NeedsMoreWork, cbc, nullptr, &exc);
+                    needsWork = (!exc && res && *(bool*)il2cpp_object_unbox(res));
                 } else if (off_cbcBuildPoints && off_cbcCurBuildPoints) {
-                    float totalPts = *(float*)((char*)cbc + off_cbcBuildPoints);
-                    float curPts   = *(float*)((char*)cbc + off_cbcCurBuildPoints);
-                    if (totalPts > 0.0f && curPts >= totalPts) {
-                        continue; // Already finished
-                    }
+                    int totalPts = *(int*)((char*)cbc + off_cbcBuildPoints);
+                    float curPts = *(float*)((char*)cbc + off_cbcCurBuildPoints);
+                    needsWork = (totalPts > 0 && curPts < (float)totalPts);
                 }
+                if (!needsWork) continue;
 
                 void* exc = nullptr;
                 il2cpp_runtime_invoke(mi_ForceComplete, cbc, nullptr, &exc);
@@ -5519,7 +5708,6 @@ void TransferKnightSquad(int fromSide, int toSide) {
         if (!offKnights || !miGetSide || !miSetSide) return;
 
         size_t offArchers = FieldOffset(cKnight, "_archers");
-        size_t offDistWall = FieldOffset(cKnight, "_distanceFromWall");
         size_t offRetWall = FieldOffset(cKnight, "returnToWallTime");
         size_t offFsm = FieldOffset(cKnight, "_fsm");
 
@@ -5561,7 +5749,6 @@ void TransferKnightSquad(int fromSide, int toSide) {
                         void* exc = nullptr;
                         il2cpp_runtime_invoke(miSetSide, knight, args, &exc);
                         if (!exc) {
-                            if (offDistWall) *(float*)((char*)knight + offDistWall) = 0.0f;
                             if (offRetWall)  *(float*)((char*)knight + offRetWall) = 0.0f;
 
                             // Update guard side for all squad archers
@@ -6642,6 +6829,178 @@ void UnmarkMarkedTrees() {
     });
 }
 
+void CancelNearestConstruction() {
+    static DWORD s_lastCancelBuildTick = 0;
+    DWORD nowClick = GetTickCount();
+    if (nowClick - s_lastCancelBuildTick < 500) return;
+    s_lastCancelBuildTick = nowClick;
+
+    QueueAction([]() {
+        EnsureAttached();
+        void* player = GetCurrentPlayer();
+        if (!player || !fn_FindAll || !fn_get_transform || !fn_get_position || !fn_get_gameObject) return;
+
+        void* pTr = fn_get_transform(player, mi_get_transform);
+        if (!pTr) return;
+        float px = fn_get_position(pTr, mi_get_position).x;
+
+        void* cScaff = FindClass("Assembly-CSharp", "", "Scaffolding");
+        void* cWB = FindClass("Assembly-CSharp", "", "WorkableBuilding");
+        void* cCBC = FindClass("Assembly-CSharp", "", "ConstructionBuildingComponent");
+        void* cObj = FindClass("UnityEngine.CoreModule", "UnityEngine", "Object");
+        void* cMgr = FindClass("Assembly-CSharp", "", "Managers");
+        void* cPrefabs = FindClass("Assembly-CSharp", "", "PrefabManager");
+        if ((!cScaff && !cWB) || !cObj || !cMgr || !cPrefabs) {
+            LogAction("CancelBuild", LogType::Error, "CancelBuild init failed (cScaff=%p cWB=%p cPrefabs=%p)", cScaff, cWB, cPrefabs);
+            return;
+        }
+
+        void* miScaffGetBuild = cScaff ? FindMethod(cScaff, "get_Building", 0) : nullptr;
+        void* miUnderConst = cWB ? FindMethod(cWB, "get_UnderConstruction", 0) : nullptr;
+        size_t offCBC = cWB ? FieldOffset(cWB, "_constructionBuilding") : 0;
+        size_t offScaff = cCBC ? FieldOffset(cCBC, "_scaffolding") : 0;
+        void* miDestroy = FindMethod(cObj, "Destroy", 1);
+        void* miMgrInst = FindMethod(cMgr, "get_Inst", 0);
+        size_t offPrefabs = FieldOffset(cMgr, "prefabs");
+        void* miGetPrefabById = FindMethod(cPrefabs, "GetPrefabById", 1);
+        if (!miDestroy || !miMgrInst || !offPrefabs || !miGetPrefabById || !fn_SpawnGO) return;
+
+        void* bestScaffGo = nullptr;
+        void* bestBuildGo = nullptr;
+        float bestDist = 18.0f;
+        float bestX = 0.0f;
+
+        // 1. Primary search: active Scaffolding objects (always active while construction is in progress!)
+        if (cScaff) {
+            void* tScaff = il2cpp_type_get_object(il2cpp_class_get_type(cScaff));
+            void* sArr = tScaff ? fn_FindAll(tScaff, mi_FindAll) : nullptr;
+            if (sArr) {
+                unsigned sn = il2cpp_array_length(sArr);
+                void** sItems = (void**)((char*)sArr + 0x20);
+                for (unsigned i = 0; i < sn; i++) {
+                    void* sc = sItems[i];
+                    if (!sc || !IsActiveComponent(sc)) continue;
+                    void* tr = fn_get_transform(sc, mi_get_transform);
+                    if (!tr) continue;
+                    float wx = fn_get_position(tr, mi_get_position).x;
+                    float d = std::abs(wx - px);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestX = wx;
+                        bestScaffGo = fn_get_gameObject(sc, mi_get_gameObject);
+                        bestBuildGo = nullptr;
+                        if (miScaffGetBuild) {
+                            void* exc = nullptr;
+                            void* bGo = il2cpp_runtime_invoke(miScaffGetBuild, sc, nullptr, &exc);
+                            if (!exc && bGo && IsUnityObjectAlive(bGo)) bestBuildGo = bGo;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Fallback search: WorkableBuilding where UnderConstruction == true
+        if (!bestScaffGo && cWB && miUnderConst) {
+            void* tWB = il2cpp_type_get_object(il2cpp_class_get_type(cWB));
+            void* arr = tWB ? fn_FindAll(tWB, mi_FindAll) : nullptr;
+            if (arr) {
+                unsigned n = il2cpp_array_length(arr);
+                void** items = (void**)((char*)arr + 0x20);
+                for (unsigned i = 0; i < n; i++) {
+                    void* wb = items[i];
+                    if (!wb || !IsActiveComponent(wb)) continue;
+                    void* exc = nullptr;
+                    void* res = il2cpp_runtime_invoke(miUnderConst, wb, nullptr, &exc);
+                    if (exc || !res || !*(bool*)il2cpp_object_unbox(res)) continue;
+                    void* tr = fn_get_transform(wb, mi_get_transform);
+                    if (!tr) continue;
+                    float wx = fn_get_position(tr, mi_get_position).x;
+                    float d = std::abs(wx - px);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestX = wx;
+                        bestBuildGo = fn_get_gameObject(wb, mi_get_gameObject);
+                        bestScaffGo = nullptr;
+                        if (offCBC && offScaff) {
+                            void* cbc = *(void**)((char*)wb + offCBC);
+                            if (cbc && IsUnityObjectAlive(cbc)) {
+                                void* sc = *(void**)((char*)cbc + offScaff);
+                                if (sc && IsUnityObjectAlive(sc)) bestScaffGo = fn_get_gameObject(sc, mi_get_gameObject);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!bestScaffGo && !bestBuildGo) {
+            LogAction("CancelBuild", LogType::Info, "%s", TR_RAW("TOAST_CANCEL_BUILD_NONE"));
+            return;
+        }
+
+        // Find recorded pre-upgrade prefab matching this construction site
+        int matchIdx = -1;
+        float matchDist = 4.5f;
+        for (int i = (int)s_pendingBuildingUndos.size() - 1; i >= 0; i--) {
+            float d = std::abs(s_pendingBuildingUndos[i].pos.x - bestX);
+            if (d < matchDist) {
+                matchDist = d;
+                matchIdx = i;
+            }
+        }
+
+        if (matchIdx < 0) {
+            LogAction("CancelBuild", LogType::Info, "Found construction at X=%.1f, but it was started before this session (undos=%zu)", bestX, s_pendingBuildingUndos.size());
+            return;
+        }
+
+        PendingBuildingUndo entry = s_pendingBuildingUndos[matchIdx];
+
+        // Resolve original pre-upgrade prefab BEFORE destroying anything so we never leave a broken slot
+        void* mgr = il2cpp_runtime_invoke(miMgrInst, nullptr, nullptr, nullptr);
+        void* prefabs = mgr ? *(void**)((char*)mgr + offPrefabs) : nullptr;
+        if (!prefabs) return;
+
+        int pidArg = entry.prefabId;
+        void* pArgs[1] = { &pidArg };
+        void* exc = nullptr;
+        void* origPrefab = il2cpp_runtime_invoke(miGetPrefabById, prefabs, pArgs, &exc);
+        if (exc || !IsUnityObjectAlive(origPrefab)) {
+            LogAction("CancelBuild", LogType::Error, "Failed to resolve original prefab ID %d", entry.prefabId);
+            return;
+        }
+
+        // 1. Spawn original pre-upgrade building back at exact position & parent
+        Quaternion rot = { 0.0f, 0.0f, 0.0f, 1.0f };
+        void* safeParent = (entry.parent && IsUnityObjectAlive(entry.parent)) ? entry.parent : nullptr;
+        void* restored = fn_SpawnGO(origPrefab, entry.pos, rot, safeParent, true, true, false, mi_SpawnGO);
+        if (!IsUnityObjectAlive(restored)) {
+            restored = fn_SpawnGO(origPrefab, entry.pos, rot, safeParent, false, false, true, mi_SpawnGO);
+        }
+        if (!IsUnityObjectAlive(restored)) {
+            LogAction("CancelBuild", LogType::Error, "Failed to respawn original prefab ID %d", entry.prefabId);
+            return;
+        }
+
+        // 2. Destroy Scaffolding and the in-progress Building GameObject
+        if (bestScaffGo && IsUnityObjectAlive(bestScaffGo)) {
+            void* dArgs[1] = { bestScaffGo };
+            il2cpp_runtime_invoke(miDestroy, nullptr, dArgs, nullptr);
+        }
+        if (bestBuildGo && bestBuildGo != bestScaffGo && IsUnityObjectAlive(bestBuildGo)) {
+            void* dArgs[1] = { bestBuildGo };
+            il2cpp_runtime_invoke(miDestroy, nullptr, dArgs, nullptr);
+        }
+
+        // 3. Refund exact paid coins and erase undo record
+        s_pendingBuildingUndos.erase(s_pendingBuildingUndos.begin() + matchIdx);
+        if (entry.paidCoins > 0) {
+            DoAddCoinsDirect(entry.paidCoins);
+        }
+        LogAction("CancelBuild", LogType::Success, TR_RAW("TOAST_CANCEL_BUILD_FMT"), entry.paidCoins);
+    });
+}
+
 void RemoteBuyShopUnit(int shopKind) {
     QueueAction([shopKind]() {
         EnsureAttached();
@@ -7004,7 +7363,6 @@ void ResetKnightSquadRally() {
         if (!offKnights || !miSetSide) return;
 
         size_t offArchers = FieldOffset(cKnight, "_archers");
-        size_t offDistWall = FieldOffset(cKnight, "_distanceFromWall");
         size_t offRetWall = FieldOffset(cKnight, "returnToWallTime");
         size_t offFsm = FieldOffset(cKnight, "_fsm");
 
@@ -7046,7 +7404,6 @@ void ResetKnightSquadRally() {
                     il2cpp_runtime_invoke(miSetSide, knight, args, &exc);
                     if (!exc) {
                         if (target < 0) leftCount++; else rightCount++;
-                        if (offDistWall) *(float*)((char*)knight + offDistWall) = 0.0f;
                         if (offRetWall)  *(float*)((char*)knight + offRetWall) = 0.0f;
 
                         if (offArchers && miSetGuardSide) {

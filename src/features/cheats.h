@@ -45,6 +45,7 @@ void CompleteAndLaunchBoat();
 void ClearForestNearWalls();
 void CutSelectedTrees();
 void UnmarkMarkedTrees(); // Cancel tree-chop marks and refund 1 coin per unmarked tree (Second Thoughts)
+void CancelNearestConstruction(); // Cancel nearest in-progress building, restore pre-upgrade prefab, and refund coins
 void SetAutoChopTrees(bool enable);
 void EquipSpecialWeapon(int weaponType);
 int  GetCurrentSpecialWeapon();

@@ -2070,6 +2070,7 @@ void UpdateBallistaBoost() {
     EnsureAttached();
     static void* s_classBallista = nullptr;
     static size_t off_reloadWork = 0;
+    static size_t off_currentWork = 0;
     static size_t off_boltPrefab = 0;
     static size_t off_boltData = 0;
     static size_t off_shootForce = 0;
@@ -2079,6 +2080,7 @@ void UpdateBallistaBoost() {
         s_classBallista = FindClass("Assembly-CSharp", "", "Ballista");
         if (s_classBallista) {
             off_reloadWork = FieldOffset(s_classBallista, "reloadWork");
+            off_currentWork = FieldOffset(s_classBallista, "_currentWork");
             off_boltPrefab = FieldOffset(s_classBallista, "boltPrefab");
         }
         void* cBolt = FindClass("Assembly-CSharp", "", "Bolt");
@@ -2124,8 +2126,15 @@ void UpdateBallistaBoost() {
             float mult = g_config.ballistaReloadMult;
             if (mult < 0.25f) mult = 0.25f; // Sane lower bound prevents machine-gun rapid fire
             int targetWork = (int)((float)s_baseReloadWork * mult);
-            if (targetWork < 1) targetWork = 1;
+            if (targetWork < 2) targetWork = 2; // Keep >= 2 so builder crank loop always completes cleanly (#44)
             *(int*)((char*)item + off_reloadWork) = targetWork;
+            // Prevent craftsman from getting stuck if _currentWork was already >= newly lowered reloadWork (#44)
+            if (off_currentWork) {
+                int* pCurWork = (int*)((char*)item + off_currentWork);
+                if (*pCurWork >= targetWork) {
+                    *pCurWork = targetWork - 1;
+                }
+            }
         } else if (s_baseReloadWork > 0) {
             *(int*)((char*)item + off_reloadWork) = s_baseReloadWork;
         }
@@ -2360,6 +2369,9 @@ void UpdateEliteKnights() {
     static size_t off_kMaxArchers = 0;
     static size_t off_kWallet = 0;
     static size_t off_kDamageable = 0;
+    static size_t off_kFormation = 0;
+    static size_t off_fUnitSpacing = 0;
+    static std::unordered_map<void*, std::vector<float>> s_formationSpacingBaselines;
     static size_t off_wTotalCap = 0;
     static size_t off_wCanGrab = 0;
     static void*  mi_wSetCanGrab = nullptr;
@@ -2373,6 +2385,11 @@ void UpdateEliteKnights() {
             off_kMaxArchers = FieldOffset(cKnight, "_maxArchers");
             off_kWallet     = FieldOffset(cKnight, "_wallet");
             off_kDamageable = FieldOffset(cKnight, "_damageable");
+            off_kFormation  = FieldOffset(cKnight, "_currentFormation");
+        }
+        void* cFormation = FindClass("Assembly-CSharp", "", "Formation");
+        if (cFormation) {
+            off_fUnitSpacing = FieldOffset(cFormation, "UnitSpacing");
         }
         void* cWallet = FindClass("Assembly-CSharp", "", "Wallet");
         if (cWallet) {
@@ -2429,6 +2446,31 @@ void UpdateEliteKnights() {
             if (off_kMaxArchers) {
                 *(int*)((char*)kn + off_kMaxArchers) = targetArchers;
             }
+            // Compress Formation.UnitSpacing proportionally when squad > 4 so trailing archers stay inside firing range (#44)
+            if (off_kFormation && off_fUnitSpacing) {
+                void* form = *(void**)((char*)kn + off_kFormation);
+                if (form && IsUnityObjectAlive(form)) {
+                    void* spArr = *(void**)((char*)form + off_fUnitSpacing);
+                    if (spArr) {
+                        unsigned sn = il2cpp_array_length(spArr);
+                        if (sn > 0 && sn <= 32) {
+                            float* sp = (float*)((char*)spArr + 0x20);
+                            auto itSp = s_formationSpacingBaselines.find(form);
+                            if (itSp == s_formationSpacingBaselines.end()) {
+                                std::vector<float> orig(sp, sp + sn);
+                                itSp = s_formationSpacingBaselines.emplace(form, std::move(orig)).first;
+                            }
+                            float ratio = (targetArchers > 4) ? (4.0f / (float)targetArchers) : 1.0f;
+                            const auto& orig = itSp->second;
+                            for (unsigned k = 0; k < sn && k < orig.size(); ++k) {
+                                float scaled = orig[k] * ratio;
+                                if (orig[k] > 0.0f && scaled < 0.25f) scaled = 0.25f;
+                                sp[k] = scaled;
+                            }
+                        }
+                    }
+                }
+            }
             if (wallet && off_wTotalCap) {
                 *(int*)((char*)wallet + off_wTotalCap) = targetCoins;
                 if (mi_wSetCanGrab) {
@@ -2451,6 +2493,23 @@ void UpdateEliteKnights() {
             // Restore vanilla baseline
             if (off_kMaxArchers && base.maxArchers > 0) {
                 *(int*)((char*)kn + off_kMaxArchers) = base.maxArchers;
+            }
+            if (off_kFormation && off_fUnitSpacing) {
+                void* form = *(void**)((char*)kn + off_kFormation);
+                if (form && IsUnityObjectAlive(form)) {
+                    auto itSp = s_formationSpacingBaselines.find(form);
+                    if (itSp != s_formationSpacingBaselines.end()) {
+                        void* spArr = *(void**)((char*)form + off_fUnitSpacing);
+                        if (spArr) {
+                            unsigned sn = il2cpp_array_length(spArr);
+                            float* sp = (float*)((char*)spArr + 0x20);
+                            const auto& orig = itSp->second;
+                            for (unsigned k = 0; k < sn && k < orig.size(); ++k) {
+                                sp[k] = orig[k];
+                            }
+                        }
+                    }
+                }
             }
             if (wallet && off_wTotalCap && base.coinCapacity > 0) {
                 *(int*)((char*)wallet + off_wTotalCap) = base.coinCapacity;

@@ -539,6 +539,9 @@ static const std::unordered_map<std::string, Entry> kDict = {
     { "BTN_UNMARK_TREES", { "Unmark Trees & Refund", "取消标记树木并退币", "나무 표시 취소 및 환불", "Desmarcar Árboles y Reembolsar", "Bäume abwählen & erstatten", "Annuler Marquage Arbres & Rembourser", "إلغاء تحديد الأشجار واسترداد العملات" } },
     { "TOAST_UNMARK_TREES_FMT", { "Unmarked %d trees (+%d coins refunded)", "已取消标记 %d 棵树 (退还 +%d 金币)", "나무 %d그루 표시 취소 (+%d 코인 환불)", "%d árboles desmarcados (+%d monedas reembolsadas)", "%d Bäume abgewählt (+%d Münzen erstattet)", "%d arbres démarqués (+%d pièces remboursées)", "تم إلغاء تحديد %d شجرة (+%d عملة مستردة)" } },
     { "TOAST_UNMARK_TREES_NONE", { "No marked trees found to unmark", "没有找到已标记的树木", "취소할 표시된 나무가 없습니다", "No se encontraron árboles marcados", "Keine markierten Bäume gefunden", "Aucun arbre marqué trouvé", "لا توجد أشجار محددة لإلغائها" } },
+    { "BTN_CANCEL_BUILD", { "Cancel Construction & Refund", "取消建造并退币", "건설 취소 및 환불", "Cancelar Construcción y Reembolsar", "Bau abbrechen & erstatten", "Annuler Construction & Rembourser", "إلغاء البناء واسترداد العملات" } },
+    { "TOAST_CANCEL_BUILD_FMT", { "Canceled construction (+%d coins refunded)", "已取消建造 (退还 +%d 金币)", "건설 취소 (+%d 코인 환불)", "Construcción cancelada (+%d monedas reembolsadas)", "Bau abgebrochen (+%d Münzen erstattet)", "Construction annulée (+%d pièces remboursées)", "تم إلغاء البناء (+%d عملة مستردة)" } },
+    { "TOAST_CANCEL_BUILD_NONE", { "No cancelable construction nearby (stand within 18m)", "附近没有可取消的在建建筑 (请靠近18米内)", "근처에 취소할 건설 중인 건물이 없습니다 (18m 이내)", "No hay construcción cancelable cerca (acércate a 18m)", "Kein abbrechbarer Bau in der Nähe (innerhalb 18m)", "Aucune construction annulable à proximité (dans 18m)", "لا يوجد بناء قيد التنفيذ قريب لإلغائه (ضمن 18 متر)" } },
     { "TOAST_SUMMON_MOUNT_LOCKED", { "Mount is locked — pay gems/coins at its spawn first!", "该坐骑尚未解锁 — 请先在其刷新点支付宝石/金币！", "잠긴 탈것입니다 — 먼저 스폰 위치에서 보석/코인을 지불하세요!", "¡Montura bloqueada — paga gemas/monedas en su lugar primero!", "Reittier gesperrt — bezahle zuerst Edelsteine/Münzen am Fundort!", "Monture verrouillée — payez d'abord les gemmes/pièces sur place !", "المطية مقفلة — ادفع الجواهر/العملات عند موقعها أولاً!" } },
     { "MAP_CTX_HINT", { "Right-Click for Quick Actions", "右键点击打开快捷操作", "우클릭하여 빠른 작업 열기", "Clic Derecho para Acciones Rápidas", "Rechtsklick für Schnellaktionen", "Clic Droit pour Actions Rapides", "انقر بزر الفأرة الأيمن للإجراءات السريعة" } },
     { "TOAST_RECRUIT_FMT", { "Recruited %d vagrants (Dropped %d coins)", "已向 %d 名流民投掷招募金币", "부랑자 %d명 고용 (코인 %d개 드롭)", "Reclutados %d vagabundos (%d monedas)", "%d Landstreicher angeworben (%d Münzen)", "%d vagabonds recrutés (%d pièces)", "تم تجنيد %d من المتشردين (تم إسقاط %d عملة)" } },
@@ -729,4 +732,22 @@ const char* GetLanguageName(Lang lang) {
         case Lang::English:
         default:            return "English";
     }
+}
+
+const std::string& GetAllChineseGlyphText() {
+    static std::string s_allZh;
+    if (s_allZh.empty()) {
+        s_allZh.reserve(16384);
+        // Extra catalog / DLC / map terms not necessarily in kDict
+        s_allZh += "忒弩炮投石车神像隐士小屋游民营地贪婪瞬砍伐弓箭骑矛盾镰镖萨狮鹫蜥蜴蝎圣甲虫法老冥杖锤笛桶壕堡码船"
+                   "骆驼鳄鱼黑猫战车骷髅马熊鹿独角兽狮鹫战马蜥蜴狼野猪火马死灵马斯莱普尼尔驯鹿猫战车独眼巨人"
+                   "波塞冬赫耳墨斯阿耳忒弥斯赫菲斯托斯阿努比斯孔苏拉神权杖亡灵之书连枷雷神之锤海姆达尔号角赫尔镰刀"
+                   "春季夏季秋季冬季白天黄昏夜晚血月晴朗雨雾雷暴沙尘暴";
+        for (const auto& kv : kDict) {
+            if (kv.second.zh && kv.second.zh[0]) {
+                s_allZh += kv.second.zh;
+            }
+        }
+    }
+    return s_allZh;
 }

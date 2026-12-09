@@ -299,7 +299,7 @@ void UpdateStaminaData() {
 
         float denom = std::abs(runStaminaRate) * runSpeed;
         float scaleVal = (denom > 0.0001f) ? (0.08f * 3.6f / denom) : 1.0f;
-        if (scaleVal < 0.25f || scaleVal > 4.0f) scaleVal = 1.0f;
+        scaleVal = std::clamp(scaleVal, 0.75f, 1.50f); // Prevent giant stretched bars on high-endurance mounts/island switches
         s_cachedRunConsumeScale = scaleVal;
     }
 

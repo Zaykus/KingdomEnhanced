@@ -108,6 +108,8 @@ static ID3D12Device*           g_dev12 = nullptr;
 static ID3D12DescriptorHeap*   g_rtvDescHeap12 = nullptr;
 static ID3D12DescriptorHeap*   g_srvDescHeap12 = nullptr;
 static ID3D12CommandQueue*     g_cmdQueue12 = nullptr;
+static IDXGISwapChain*         g_sc12 = nullptr;
+static std::atomic<bool>       g_deviceLost{ false };
 static ID3D12Fence*            g_fence12 = nullptr;
 static HANDLE                  g_fenceEvent12 = nullptr;
 static UINT64                  g_fenceLastSignaled12 = 0;
@@ -489,11 +491,23 @@ static LRESULT CALLBACK hk_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
 
 // ---------------- D3D12 ImGui Implementation ----------------
 static void STDMETHODCALLTYPE hk_ExecuteCommandLists(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists) {
-    if (queue && !g_cmdQueue12) {
+    if (queue && !g_cmdQueue12 && !g_deviceLost.load(std::memory_order_relaxed)) {
         D3D12_COMMAND_QUEUE_DESC desc = queue->GetDesc();
         if (desc.Type == D3D12_COMMAND_LIST_TYPE_DIRECT) {
-            g_cmdQueue12 = queue;
-            Log("Overlay: Captured primary D3D12 DIRECT CommandQueue: %p", queue);
+            bool deviceMatches = true;
+            if (g_dev12) {
+                ID3D12Device* qDev = nullptr;
+                if (SUCCEEDED(queue->GetDevice(kIID_ID3D12Device, (void**)&qDev)) && qDev) {
+                    deviceMatches = (qDev == g_dev12);
+                    qDev->Release();
+                } else {
+                    deviceMatches = false;
+                }
+            }
+            if (deviceMatches) {
+                g_cmdQueue12 = queue;
+                Log("Overlay: Captured primary D3D12 DIRECT CommandQueue: %p", queue);
+            }
         }
     }
     o_ExecuteCommandLists(queue, count, lists);
@@ -540,9 +554,23 @@ static void CleanupRenderTargetD3D12() {
 }
 
 static bool InitImGuiD3D12(IDXGISwapChain* sc) {
-    if (!g_cmdQueue12) {
+    if (!g_cmdQueue12 || !g_dev12) {
         return false;
     }
+
+    // Verify captured command queue belongs to the same D3D12 device as the swapchain
+    ID3D12Device* qDev = nullptr;
+    if (SUCCEEDED(g_cmdQueue12->GetDevice(kIID_ID3D12Device, (void**)&qDev)) && qDev) {
+        bool same = (qDev == g_dev12);
+        qDev->Release();
+        if (!same) {
+            Log("Overlay: Captured CommandQueue %p belongs to a different D3D12 device — resetting capture", g_cmdQueue12);
+            g_cmdQueue12 = nullptr;
+            return false;
+        }
+    }
+
+    g_sc12 = sc;
 
     DXGI_SWAP_CHAIN_DESC desc;
     sc->GetDesc(&desc);
@@ -659,6 +687,16 @@ static void RenderOverlayD3D12(IDXGISwapChain* sc) {
     FrameContext12& ctx = g_frames12[backBufferIdx];
     if (!ctx.renderTarget || !ctx.commandAllocator || !ctx.commandList || !g_cmdQueue12) return;
 
+    if (g_deviceLost.load(std::memory_order_relaxed)) return;
+    if (!g_dev12 || FAILED(g_dev12->GetDeviceRemovedReason())) {
+        g_deviceLost.store(true, std::memory_order_relaxed);
+        return;
+    }
+    if (g_inited && g_sc12 && sc != g_sc12) {
+        // Ignore foreign/secondary swapchains (e.g., overlay or child windows)
+        return;
+    }
+
     // 1. Wait for GPU if this specific buffer slot still has an in-flight submission from a past frame
     if (ctx.fenceValue != 0) {
         UINT64 waitVal = ctx.fenceValue;
@@ -666,7 +704,8 @@ static void RenderOverlayD3D12(IDXGISwapChain* sc) {
             g_fence12->SetEventOnCompletion(waitVal, g_fenceEvent12);
             DWORD waitRes = WaitForSingleObject(g_fenceEvent12, 1000);
             if (waitRes != WAIT_OBJECT_0) {
-                Log("Overlay: D3D12 fence wait timed out (buffer=%u, val=%llu)", backBufferIdx, waitVal);
+                Log("Overlay: D3D12 fence wait timed out (buffer=%u, val=%llu) — skipping frame to prevent allocator reset crash", backBufferIdx, waitVal);
+                return; // CRITICAL: never reset an in-flight command allocator!
             }
         }
         ctx.fenceValue = 0;
@@ -1127,6 +1166,9 @@ static HRESULT STDMETHODCALLTYPE hk_Present(IDXGISwapChain* sc, UINT sync, UINT 
 
     HRESULT hr = o_Present(sc, sync, flags);
     if (FAILED(hr)) {
+        if (hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_REMOVED) {
+            g_deviceLost.store(true, std::memory_order_relaxed);
+        }
         static DWORD s_lastLog = 0;
         DWORD now = GetTickCount();
         if (now - s_lastLog > 2000) {
@@ -1149,6 +1191,9 @@ static HRESULT STDMETHODCALLTYPE hk_Present1(IDXGISwapChain1* sc1, UINT sync, UI
 
     HRESULT hr = o_Present1(sc1, sync, flags, params);
     if (FAILED(hr)) {
+        if (hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_REMOVED) {
+            g_deviceLost.store(true, std::memory_order_relaxed);
+        }
         static DWORD s_lastLog1 = 0;
         DWORD now = GetTickCount();
         if (now - s_lastLog1 > 2000) {

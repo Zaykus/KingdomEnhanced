@@ -95,6 +95,7 @@ struct ConfigSettings {
 
     // World / Lab
     bool bloodMoonDisabled = false;
+    float dayTimeScale = 1.0f; // 0.10x (10x longer days) to 5.00x (5x faster days), 1.0x = vanilla
     bool indestructibleWalls = false;
     bool autoRepairWalls = false;
     bool lockSummer = false;

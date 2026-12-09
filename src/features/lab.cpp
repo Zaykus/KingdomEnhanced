@@ -2873,6 +2873,58 @@ void UpdateCampSpawnRate() {
     if (appliedAny) {
         s_lastCampAppliedRate = g_config.campSpawnRateMult;
     }
+
+    // 8. Day Time Scale (Director.ClockSpeedModifier — scales day progression without altering animation/physics speed, fixes #42)
+    static float s_lastAppliedDayScale = 1.0f;
+    static DWORD s_lastDayScaleSync = 0;
+    float desiredDayScale = std::clamp(g_config.dayTimeScale, 0.10f, 5.00f);
+    if (std::abs(desiredDayScale - s_lastAppliedDayScale) > 0.005f ||
+        (std::abs(desiredDayScale - 1.0f) > 0.005f && (now - s_lastDayScaleSync >= 1000))) {
+        s_lastDayScaleSync = now;
+        void* director = GetDirectorInstance();
+        if (director && IsUnityObjectAlive(director)) {
+            static void* s_miSetClockSpeed = nullptr;
+            static size_t s_offClockSpeed = 0;
+            static bool s_clockSpeedInited = false;
+            if (!s_clockSpeedInited) {
+                void* cDir = FindClass("Assembly-CSharp", "", "Director");
+                if (cDir) {
+                    s_miSetClockSpeed = FindMethod(cDir, "set_ClockSpeedModifier", 1);
+                    s_offClockSpeed = FieldOffset(cDir, "<ClockSpeedModifier>k__BackingField");
+                }
+                s_clockSpeedInited = true;
+            }
+            if (s_miSetClockSpeed) {
+                void* args[1] = { &desiredDayScale };
+                void* exc = nullptr;
+                il2cpp_runtime_invoke(s_miSetClockSpeed, director, args, &exc);
+                if (!exc) s_lastAppliedDayScale = desiredDayScale;
+            } else if (s_offClockSpeed) {
+                *(float*)((char*)director + s_offClockSpeed) = desiredDayScale;
+                s_lastAppliedDayScale = desiredDayScale;
+            }
+        }
+    }
+}
+
+void ApplyDayTimeScale(float scale) {
+    float clamped = std::clamp(scale, 0.10f, 5.00f);
+    QueueAction([clamped]() {
+        EnsureAttached();
+        void* director = GetDirectorInstance();
+        if (!director || !IsUnityObjectAlive(director)) return;
+        void* cDir = FindClass("Assembly-CSharp", "", "Director");
+        if (!cDir) return;
+        void* miSet = FindMethod(cDir, "set_ClockSpeedModifier", 1);
+        if (miSet) {
+            void* args[1] = { (void*)&clamped };
+            void* exc = nullptr;
+            il2cpp_runtime_invoke(miSet, director, args, &exc);
+        } else {
+            size_t off = FieldOffset(cDir, "<ClockSpeedModifier>k__BackingField");
+            if (off) *(float*)((char*)director + off) = clamped;
+        }
+    });
 }
 
 static size_t off_archerCooldown = 0;

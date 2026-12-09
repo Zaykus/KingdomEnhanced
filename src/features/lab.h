@@ -7,6 +7,7 @@ void SetWeather(int weatherType); // 1=Clear, 2=Rain, 3=Storm, 4=Fog
 void DoLabWeatherTick();
 void SkipTimePhase();
 void SetBloodMoon(bool disabled);
+void ApplyDayTimeScale(float scale);
 void ApplyIndestructibleWalls();
 void InstantCastleUpgrade();
 void UpdateBallistaBoost();

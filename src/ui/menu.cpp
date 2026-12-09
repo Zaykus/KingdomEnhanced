@@ -1230,6 +1230,9 @@ void RenderModMenu() {
                 }
                 ImGui::EndTable();
             }
+            if (SliderFloatSaved(TR("SLD_DAY_TIME_SCALE"), &g_config.dayTimeScale, 0.10f, 5.00f, "%.2fx")) {
+                ApplyDayTimeScale(g_config.dayTimeScale);
+            }
 
             // SECTION 2: KINGDOM, WALLS & TECHNOLOGY
             DrawSectionHeader(TR("SEC_TECH_KINGDOM"));

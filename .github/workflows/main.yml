@@ -101,8 +101,15 @@ jobs:
             param([string]$text)
             $t = $text.Trim()
             # Convert "(closes #35, closes #36)" or "(fixes #37)" into "(#35, #36)" / "(#37)"
-            $t = [regex]::Replace($t, '\b(closes|fixes|resolves)\s+(#\d+)', '$2', 'IgnoreCase')
+            $t = [regex]::Replace($t, '\b(closes|fixes|resolves)\s+(#\d+)', '$2', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
             return $t
+          }
+
+          $capFirst = {
+            param([string]$s)
+            if (-not $s) { return "" }
+            if ($s.Length -eq 1) { return $s.ToUpper() }
+            return $s.Substring(0, 1).ToUpper() + $s.Substring(1)
           }
 
           $recSep = [char]0x1e
@@ -118,35 +125,48 @@ jobs:
             $body = if ($parts.Length -ge 3) { $parts[2].Trim() } else { "" }
 
             $targetList = $otherItems
-            if ($subj -match '^(?i)feat(\([^)]*\))?:\s*(.+)$') {
+            if ($subj -match '^(?i)feat(?:\([^)]*\))?:\s*(.+)$') {
               $targetList = $featItems
-              $subj = $Matches[2].Trim()
-            } elseif ($subj -match '^(?i)(fix|perf)(\([^)]*\))?:\s*(.+)$') {
+              $subj = $Matches[1].Trim()
+            } elseif ($subj -match '^(?i)(?:fix|perf)(?:\([^)]*\))?:\s*(.+)$') {
               $targetList = $fixItems
-              $subj = $Matches[3].Trim()
-            } elseif ($subj -match '^(?i)(ci|chore|docs|release)(\([^)]*\))?:\s*(.+)$') {
+              $subj = $Matches[1].Trim()
+            } elseif ($subj -match '^(?i)(?:ci|chore|docs|release)(?:\([^)]*\))?:\s*(.+)$') {
               $targetList = $otherItems
-              $subj = $Matches[3].Trim()
+              $subj = $Matches[1].Trim()
             }
 
             $bodyBullets = @()
             if ($body) {
-              $bodyBullets = $body -split "`r?`n" | Where-Object { $_ -match '^\s*[-*]\s+' }
+              $bodyBullets = @($body -split "`r?`n" | Where-Object { $_ -match '^\s*[-*]\s+' })
             }
 
             if ($bodyBullets.Count -gt 0) {
               foreach ($b in $bodyBullets) {
                 $item = (& $cleanIssues ($b -replace '^\s*[-*]\s+', ''))
                 if ($item) {
-                  $item = $item.Substring(0,1).ToUpper() + $item.Substring(1)
+                  $item = & $capFirst $item
                   $targetList.Add("- $item (``$sha``)")
                 }
               }
             } else {
-              $item = (& $cleanIssues $subj)
-              if ($item) {
-                $item = $item.Substring(0,1).ToUpper() + $item.Substring(1)
-                $targetList.Add("- $item (``$sha``)")
+              $cleanedSubj = (& $cleanIssues $subj)
+              # If a single-line feat/fix subject lists multiple comma-separated items (outside parentheses), split each onto its own bullet
+              $subItems = @($cleanedSubj)
+              if (($targetList -eq $featItems -or $targetList -eq $fixItems) -and $cleanedSubj -match ',(?![^(]*\))') {
+                $splitRaw = [regex]::Split($cleanedSubj, ',\s*(?:and\s+)?(?![^(]*\))')
+                $expanded = @()
+                foreach ($seg in $splitRaw) {
+                  $seg = $seg.Trim()
+                  if ($seg) { $expanded += $seg }
+                }
+                if ($expanded.Count -gt 1) { $subItems = $expanded }
+              }
+              foreach ($si in $subItems) {
+                $item = & $capFirst $si
+                if ($item) {
+                  $targetList.Add("- $item (``$sha``)")
+                }
               }
             }
           }

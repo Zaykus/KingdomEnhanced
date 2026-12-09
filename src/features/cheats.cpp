@@ -6560,6 +6560,88 @@ void CutSelectedTrees() {
     });
 }
 
+void UnmarkMarkedTrees() {
+    static DWORD s_lastUnmarkTick = 0;
+    DWORD nowClick = GetTickCount();
+    if (nowClick - s_lastUnmarkTick < 400) return;
+    s_lastUnmarkTick = nowClick;
+
+    QueueAction([]() {
+        EnsureAttached();
+        if (!fn_FindAll) return;
+
+        void* cTree = FindClass("Assembly-CSharp", "", "WorkableTree");
+        if (!cTree) return;
+        size_t offChopped = FieldOffset(cTree, "_chopped");
+        size_t offMarked  = FieldOffset(cTree, "_marked");
+        size_t offMarks   = FieldOffset(cTree, "chopMarks");
+        if (!offMarked) return;
+
+        void* cPayTree = FindClass("Assembly-CSharp", "", "PayableTree");
+        void* tPayTree = cPayTree ? il2cpp_type_get_object(il2cpp_class_get_type(cPayTree)) : nullptr;
+        void* cBehaviour = FindClass("UnityEngine.CoreModule", "UnityEngine", "Behaviour");
+        void* miSetEnabled = cBehaviour ? FindMethod(cBehaviour, "set_enabled", 1) : nullptr;
+        void* cRenderer = FindClass("UnityEngine.CoreModule", "UnityEngine", "Renderer");
+        void* miRendSetEnabled = cRenderer ? FindMethod(cRenderer, "set_enabled", 1) : nullptr;
+
+        void* tTree = il2cpp_type_get_object(il2cpp_class_get_type(cTree));
+        void* arr = tTree ? fn_FindAll(tTree, mi_FindAll) : nullptr;
+        if (!arr) {
+            LogAction("UnmarkTrees", LogType::Info, "%s", TR_RAW("TOAST_UNMARK_TREES_NONE"));
+            return;
+        }
+
+        unsigned tn = il2cpp_array_length(arr);
+        void** tItems = (void**)((char*)arr + 0x20);
+        int unmarked = 0;
+
+        for (unsigned i = 0; i < tn; i++) {
+            void* tree = tItems[i];
+            if (!tree || !IsActiveComponent(tree)) continue;
+            if (offChopped && *(bool*)((char*)tree + offChopped)) continue;
+            if (!*(bool*)((char*)tree + offMarked)) continue;
+
+            // Clear chop mark flag
+            *(bool*)((char*)tree + offMarked) = false;
+            unmarked++;
+
+            // Hide visual chop mark sprites if present
+            if (offMarks && miRendSetEnabled) {
+                void* marksArr = *(void**)((char*)tree + offMarks);
+                if (marksArr) {
+                    unsigned mn = il2cpp_array_length(marksArr);
+                    void** mItems = (void**)((char*)marksArr + 0x20);
+                    bool bFalse = false;
+                    void* args[1] = { &bFalse };
+                    for (unsigned m = 0; m < mn && m < 16; m++) {
+                        if (mItems[m] && IsUnityObjectAlive(mItems[m])) {
+                            il2cpp_runtime_invoke(miRendSetEnabled, mItems[m], args, nullptr);
+                        }
+                    }
+                }
+            }
+
+            // Re-enable PayableTree component if it was disabled on mark
+            if (tPayTree && miSetEnabled && fn_get_gameObject && fn_GetComponent) {
+                void* go = fn_get_gameObject(tree, mi_get_gameObject);
+                void* pt = go ? fn_GetComponent(go, tPayTree, mi_GetComponent) : nullptr;
+                if (pt && IsUnityObjectAlive(pt)) {
+                    bool bTrue = true;
+                    void* args[1] = { &bTrue };
+                    il2cpp_runtime_invoke(miSetEnabled, pt, args, nullptr);
+                }
+            }
+        }
+
+        if (unmarked > 0) {
+            DoAddCoinsDirect(unmarked);
+            LogAction("UnmarkTrees", LogType::Success, TR_RAW("TOAST_UNMARK_TREES_FMT"), unmarked, unmarked);
+        } else {
+            LogAction("UnmarkTrees", LogType::Info, "%s", TR_RAW("TOAST_UNMARK_TREES_NONE"));
+        }
+    });
+}
+
 void RemoteBuyShopUnit(int shopKind) {
     QueueAction([shopKind]() {
         EnsureAttached();

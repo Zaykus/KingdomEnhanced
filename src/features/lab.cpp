@@ -2905,6 +2905,69 @@ void UpdateCampSpawnRate() {
             }
         }
     }
+
+    // 9. Performance Mode: pause far-off-screen ParticleSystems (>42m from monarch) to reduce late-game CPU stutter (#43)
+    static DWORD s_lastPerfParticleTick = 0;
+    static bool s_perfWasOn = false;
+    if ((g_config.performanceMode && (now - s_lastPerfParticleTick >= 2500)) || (!g_config.performanceMode && s_perfWasOn)) {
+        s_lastPerfParticleTick = now;
+        bool turningOff = (!g_config.performanceMode && s_perfWasOn);
+        s_perfWasOn = g_config.performanceMode;
+
+        static void* s_typePS = nullptr;
+        static void* s_miPSPause = nullptr;
+        static void* s_miPSPlay = nullptr;
+        static void* s_miPSIsPlaying = nullptr;
+        static bool  s_psInited = false;
+        if (!s_psInited) {
+            void* cPS = FindClass("UnityEngine.ParticleSystemModule", "UnityEngine", "ParticleSystem");
+            if (cPS) {
+                s_typePS = il2cpp_type_get_object(il2cpp_class_get_type(cPS));
+                s_miPSPause = FindMethod(cPS, "Pause", 0);
+                s_miPSPlay = FindMethod(cPS, "Play", 0);
+                s_miPSIsPlaying = FindMethod(cPS, "get_isPlaying", 0);
+            }
+            s_psInited = true;
+        }
+
+        void* player = GetCurrentPlayer();
+        if (s_typePS && s_miPSPause && s_miPSPlay && s_miPSIsPlaying && fn_FindAll && fn_get_transform && fn_get_position && player) {
+            void* pTr = fn_get_transform(player, mi_get_transform);
+            if (pTr) {
+                float px = fn_get_position(pTr, mi_get_position).x;
+                void* arr = fn_FindAll(s_typePS, mi_FindAll);
+                if (arr) {
+                    unsigned n = il2cpp_array_length(arr);
+                    void** items = (void**)((char*)arr + 0x20);
+                    typedef bool (*t_psBool)(void*, const void*);
+                    typedef void (*t_psVoid)(void*, const void*);
+                    auto fnIsPlaying = (t_psBool)MethodPtr(s_miPSIsPlaying);
+                    auto fnPause = (t_psVoid)MethodPtr(s_miPSPause);
+                    auto fnPlay = (t_psVoid)MethodPtr(s_miPSPlay);
+                    for (unsigned i = 0; i < n && i < 512; i++) {
+                        void* ps = items[i];
+                        if (!ps || !IsUnityObjectAlive(ps)) continue;
+                        void* tr = fn_get_transform(ps, mi_get_transform);
+                        if (!tr) continue;
+                        float dist = std::abs(fn_get_position(tr, mi_get_position).x - px);
+                        if (turningOff) {
+                            if (dist < 100.0f && !fnIsPlaying(ps, s_miPSIsPlaying)) {
+                                fnPlay(ps, s_miPSPlay);
+                            }
+                        } else if (dist > 42.0f) {
+                            if (fnIsPlaying(ps, s_miPSIsPlaying)) {
+                                fnPause(ps, s_miPSPause);
+                            }
+                        } else if (dist < 35.0f) {
+                            if (!fnIsPlaying(ps, s_miPSIsPlaying)) {
+                                fnPlay(ps, s_miPSPlay);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 void ApplyDayTimeScale(float scale) {

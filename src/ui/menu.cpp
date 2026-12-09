@@ -1307,9 +1307,10 @@ void RenderModMenu() {
             }
 
             ImGui::Spacing();
-            if (BeginGrid("ForestBtns", 2)) {
-                GridCell(0, 2); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
-                GridCell(1, 2); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
+            if (BeginGrid("ForestBtns", 3)) {
+                GridCell(0, 3); if (ImGui::Button(TR("BTN_CLEAR_FOREST"),       ImVec2(-FLT_MIN, 32))) ClearForestNearWalls();
+                GridCell(1, 3); if (ImGui::Button(TR("BTN_CUT_SELECTED_TREES"), ImVec2(-FLT_MIN, 32))) CutSelectedTrees();
+                GridCell(2, 3); if (ImGui::Button(TR("BTN_UNMARK_TREES"),       ImVec2(-FLT_MIN, 32))) UnmarkMarkedTrees();
                 ImGui::EndTable();
             }
             if (BeginGrid("ForestChks", 2)) {
@@ -2021,6 +2022,12 @@ void RenderModMenu() {
                 if (CheckboxSaved(TR("CHK_12H_CLOCK"), &g_config.use12HourClock)) {
                     LogAction("Modules", LogType::Action, "12-Hour Clock (AM/PM) %s", g_config.use12HourClock ? "ENABLED" : "DISABLED");
                     ToastToggle("CHK_12H_CLOCK", g_config.use12HourClock);
+                    SaveConfig();
+                }
+                GridCell(1, 2);
+                if (CheckboxSaved(TR("CHK_PERF_MODE"), &g_config.performanceMode)) {
+                    LogAction("Modules", LogType::Action, "Performance Mode (Trim Off-Screen FX) %s", g_config.performanceMode ? "ENABLED" : "DISABLED");
+                    ToastToggle("CHK_PERF_MODE", g_config.performanceMode);
                     SaveConfig();
                 }
 

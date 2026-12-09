@@ -108,6 +108,7 @@ void LoadConfig() {
     g_showMonitorHud = g_config.showMonitorHud;
     g_config.showTopBarHud     = GetPrivateProfileIntA("Modules", "ShowTopBarHud", 1, g_iniPath) != 0;
     g_config.use12HourClock    = GetPrivateProfileIntA("Modules", "Use12HourClock", 0, g_iniPath) != 0;
+    g_config.performanceMode   = GetPrivateProfileIntA("Modules", "PerformanceMode", 0, g_iniPath) != 0;
     g_config.topBarKey         = GetPrivateProfileIntA("Keybinds", "TopBarKey", VK_F5, g_iniPath);
     GetPrivateProfileStringA("Modules", "TopBarAlpha", "0.35", buf, sizeof(buf), g_iniPath);
     g_config.topBarAlpha = (float)atof(buf);
@@ -439,7 +440,7 @@ void SaveConfig(bool explicitSave) {
         g_config.dropCoinCount, g_config.dropGemCount);
 #endif
 
-    fprintf(f, "[Modules]\nEnableMinimap=%d\nEnableStaminaBar=%d\nStaminaStyle=%d\nStaminaPosMode=%d\nShowMonitorHud=%d\nShowTopBarHud=%d\nUse12HourClock=%d\nTopBarAlpha=%.2f\nShowNotifications=%d\nAlwaysShowCursor=%d\nAutoBankOverflow=%d\nAutoSweepCoinsToBank=%d\nEnableHotkeys=%d\nBoldFont=%d\nVerboseLogs=%d\nUIScale=%.2f\nFontScale=%.2f\nPersistAcrossCampaigns=%d\n\n",
+    fprintf(f, "[Modules]\nEnableMinimap=%d\nEnableStaminaBar=%d\nStaminaStyle=%d\nStaminaPosMode=%d\nShowMonitorHud=%d\nShowTopBarHud=%d\nUse12HourClock=%d\nPerformanceMode=%d\nTopBarAlpha=%.2f\nShowNotifications=%d\nAlwaysShowCursor=%d\nAutoBankOverflow=%d\nAutoSweepCoinsToBank=%d\nEnableHotkeys=%d\nBoldFont=%d\nVerboseLogs=%d\nUIScale=%.2f\nFontScale=%.2f\nPersistAcrossCampaigns=%d\n\n",
         g_config.enableMinimap ? 1 : 0,
         g_config.enableStaminaBar ? 1 : 0,
         g_config.staminaStyle,
@@ -447,6 +448,7 @@ void SaveConfig(bool explicitSave) {
         g_config.showMonitorHud ? 1 : 0,
         g_config.showTopBarHud ? 1 : 0,
         g_config.use12HourClock ? 1 : 0,
+        g_config.performanceMode ? 1 : 0,
         g_config.topBarAlpha,
         g_config.showNotifications ? 1 : 0,
         g_config.alwaysShowCursor ? 1 : 0,

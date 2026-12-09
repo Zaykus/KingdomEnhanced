@@ -44,6 +44,7 @@ void RepairAllWalls();
 void CompleteAndLaunchBoat();
 void ClearForestNearWalls();
 void CutSelectedTrees();
+void UnmarkMarkedTrees(); // Cancel tree-chop marks and refund 1 coin per unmarked tree (Second Thoughts)
 void SetAutoChopTrees(bool enable);
 void EquipSpecialWeapon(int weaponType);
 int  GetCurrentSpecialWeapon();

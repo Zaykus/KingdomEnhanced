@@ -103,6 +103,27 @@ static void InitLogPath() {
     ReleaseSRWLockExclusive(&g_logLock);
 }
 
+static FILE* s_logFile = nullptr;
+static DWORD s_lastLogFlushTick = 0;
+
+static void WriteLogLineBuffered(const char* line, bool forceFlush = false) {
+    if (!s_logFile) {
+        s_logFile = fopen(g_logPath, "a");
+        if (s_logFile) {
+            static char s_logBuf[16384];
+            setvbuf(s_logFile, s_logBuf, _IOFBF, sizeof(s_logBuf));
+        }
+    }
+    if (s_logFile) {
+        fputs(line, s_logFile);
+        DWORD now = GetTickCount();
+        if (forceFlush || (now - s_lastLogFlushTick >= 3000)) {
+            fflush(s_logFile);
+            s_lastLogFlushTick = now;
+        }
+    }
+}
+
 void Log(const char* fmt, ...) {
     InitLogPath();
     AcquireSRWLockExclusive(&g_logLock);
@@ -113,11 +134,9 @@ void Log(const char* fmt, ...) {
     char msgBuf[256];
     va_list ap; va_start(ap, fmt); vsnprintf(msgBuf, sizeof(msgBuf), fmt, ap); va_end(ap);
 
-    FILE* f = fopen(g_logPath, "a");
-    if (f) {
-        fprintf(f, "[%s] %s\n", timeBuf, msgBuf);
-        fclose(f);
-    }
+    char outLine[320];
+    snprintf(outLine, sizeof(outLine), "[%s] %s\n", timeBuf, msgBuf);
+    WriteLogLineBuffered(outLine, false);
 
     LogMessage lm{};
     strcpy_s(lm.time, timeBuf);
@@ -215,11 +234,9 @@ void LogVerbose(const char* category, const char* fmt, ...) {
     detailBuf[sizeof(detailBuf) - 1] = '\0';
 
     const char* cat = category ? category : "DETAIL";
-    FILE* f = fopen(g_logPath, "a");
-    if (f) {
-        fprintf(f, "[%s] [DETAIL] [%s] %s\n", timeBuf, cat, detailBuf);
-        fclose(f);
-    }
+    char outLine[576];
+    snprintf(outLine, sizeof(outLine), "[%s] [DETAIL] [%s] %s\n", timeBuf, cat, detailBuf);
+    WriteLogLineBuffered(outLine, false);
 
     LogMessage lm{};
     strcpy_s(lm.time, timeBuf);
@@ -253,11 +270,9 @@ void LogAction(const char* action, LogType type, const char* fmt, ...) {
     char lineBuf[640];
     snprintf(lineBuf, sizeof(lineBuf), "[%s] %s: %s", action, statusTag, detailBuf);
 
-    FILE* f = fopen(g_logPath, "a");
-    if (f) {
-        fprintf(f, "[%s] %s\n", timeBuf, lineBuf);
-        fclose(f);
-    }
+    char outLine[576];
+    snprintf(outLine, sizeof(outLine), "[%s] %s\n", timeBuf, lineBuf);
+    WriteLogLineBuffered(outLine, type == LogType::Error);
 
     LogMessage lm{};
     strcpy_s(lm.time, timeBuf);
@@ -297,6 +312,10 @@ void ClearLogBuffer() {
     InitLogPath();
     AcquireSRWLockExclusive(&g_logLock);
     g_logHistory.clear();
+    if (s_logFile) {
+        fclose(s_logFile);
+        s_logFile = nullptr;
+    }
     FILE* f = fopen(g_logPath, "w");
     if (f) {
         SYSTEMTIME t; GetLocalTime(&t);

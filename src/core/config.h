@@ -32,6 +32,7 @@ struct ConfigSettings {
     bool showMonitorHud = true;  // Bottom-Left kingdom card HUD
     bool showTopBarHud = true;   // Top-Center status bar HUD (Time, Phase, Day, Season, Coins, Bank, Gems)
     bool use12HourClock = false; // 12-hour AM/PM clock format for Top-Center HUD & Monitor HUD
+    bool performanceMode = false; // Trim off-screen particle systems to reduce late-game CPU stutter
     int  topBarKey = VK_F5;      // Hotkey to toggle Top-Center HUD (VK_F4 pairs with Monitor HUD, 0=Disabled)
     float topBarAlpha = 0.35f;   // Top-Center status bar background opacity (0.0 - 0.95)
     bool showNotifications = true; // Bottom-Right on-screen action toasts

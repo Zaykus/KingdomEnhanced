@@ -95,10 +95,12 @@ jobs:
             $rawLog = git log -n 20 --no-merges --pretty=format:"%h%x1f%s%x1f%b%x1e"
           }
 
-          $featItems  = New-Object System.Collections.Generic.List[string]
-          $fixItems   = New-Object System.Collections.Generic.List[string]
-          $perfItems  = New-Object System.Collections.Generic.List[string]
-          $otherItems = New-Object System.Collections.Generic.List[string]
+          $buckets = @{
+            feat  = (New-Object System.Collections.Generic.List[string])
+            fix   = (New-Object System.Collections.Generic.List[string])
+            perf  = (New-Object System.Collections.Generic.List[string])
+            other = (New-Object System.Collections.Generic.List[string])
+          }
 
           $cleanIssues = {
             param([string]$text)
@@ -115,15 +117,21 @@ jobs:
             return $s.Substring(0, 1).ToUpper() + $s.Substring(1)
           }
 
-          $routeBullet = {
-            param([string]$text, [object]$defaultList)
+          $routeBucketKey = {
+            param([string]$text, [string]$defaultKey)
+            if ($text -match '(?i)\b(pre-release notes|dev-latest|changelog generator|README|build\.bat|workflow)\b') {
+              return "other"
+            }
+            if ($text -match '(?i)\b(cancel construction|unmark trees|day time scale|mark any|summon mount|12h clock|countdown)\b') {
+              return "feat"
+            }
             if ($text -match '(?i)\b(optimiz|performance|stutter|buffered|fps|cpu|cache|faster|trim off-screen)\b') {
-              return $perfItems
+              return "perf"
             }
             if ($text -match '(?i)\b(fix|fixed|bug|crash|stuck|garbled|guard|prevent|restore|harden|fallback)\b') {
-              return $fixItems
+              return "fix"
             }
-            return $defaultList
+            return $defaultKey
           }
 
           $recSep = [char]0x1e
@@ -138,22 +146,22 @@ jobs:
             $subj = $parts[1].Trim()
             $body = if ($parts.Length -ge 3) { $parts[2].Trim() } else { "" }
 
-            $targetList = $otherItems
+            $defaultKey = "other"
             $isFeatOrFix = $false
             if ($subj -match '^(?i)feat(?:\([^)]*\))?:\s*(.+)$') {
-              $targetList = $featItems
+              $defaultKey = "feat"
               $isFeatOrFix = $true
               $subj = $Matches[1].Trim()
             } elseif ($subj -match '^(?i)perf(?:\([^)]*\))?:\s*(.+)$') {
-              $targetList = $perfItems
+              $defaultKey = "perf"
               $isFeatOrFix = $true
               $subj = $Matches[1].Trim()
             } elseif ($subj -match '^(?i)fix(?:\([^)]*\))?:\s*(.+)$') {
-              $targetList = $fixItems
+              $defaultKey = "fix"
               $isFeatOrFix = $true
               $subj = $Matches[1].Trim()
             } elseif ($subj -match '^(?i)(?:ci|chore|docs|release)(?:\([^)]*\))?:\s*(.+)$') {
-              $targetList = $otherItems
+              $defaultKey = "other"
               $subj = $Matches[1].Trim()
             }
 
@@ -166,9 +174,9 @@ jobs:
               foreach ($b in $bodyBullets) {
                 $item = (& $cleanIssues ($b -replace '^\s*[-*]\s+', ''))
                 if ($item) {
-                  $dest = & $routeBullet $item $targetList
+                  $key = & $routeBucketKey $item $defaultKey
                   $item = & $capFirst $item
-                  $dest.Add("- $item (``$sha``)")
+                  $buckets[$key].Add("- $item (``$sha``)")
                 }
               }
             } else {
@@ -185,14 +193,19 @@ jobs:
                 if ($expanded.Count -gt 1) { $subItems = $expanded }
               }
               foreach ($si in $subItems) {
-                $dest = & $routeBullet $si $targetList
+                $key = & $routeBucketKey $si $defaultKey
                 $item = & $capFirst $si
                 if ($item) {
-                  $dest.Add("- $item (``$sha``)")
+                  $buckets[$key].Add("- $item (``$sha``)")
                 }
               }
             }
           }
+
+          $featItems  = $buckets["feat"]
+          $fixItems   = $buckets["fix"]
+          $perfItems  = $buckets["perf"]
+          $otherItems = $buckets["other"]
 
           $sections = New-Object System.Collections.Generic.List[string]
           if ($featItems.Count -gt 0) {

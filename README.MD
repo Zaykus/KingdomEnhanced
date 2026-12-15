@@ -5,7 +5,10 @@
 [![Release](https://img.shields.io/badge/Release-v0.7.5--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DirectX%2011%20%2F%2012)-blue.svg)](#)
 [![Unity Engine](https://img.shields.io/badge/Unity-IL2CPP%2064--bit-lightgrey.svg)](#)
-[![License](https://img.shields.io/badge/License-MIT%20%2F%20Educational-green.svg)](#legal-disclaimer--eula-compliance)
+[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red.svg)](#legal-disclaimer--eula-compliance)
+
+> [!NOTE]
+> This repository is the official **Releases, Issues, and Discussions** hub for **Kingdom Enhanced**. Starting with `v0.8+`, source code is maintained privately (**All Rights Reserved**; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)).
 
 **Kingdom Enhanced** is a high-performance native C++ enhancement modification and quality-of-life suite for **Kingdom Two Crowns** (IL2CPP 64-bit, DirectX 11 & DirectX 12). 
 
@@ -193,7 +196,7 @@ SpeedMultiplier=2.00
 **A:** Overlay tools such as **RivaTuner Statistics Server (RTSS)** / **MSI Afterburner** can conflict with the DirectX overlay hook. Open **RivaTuner Statistics Server**, add `KingdomTwoCrowns.exe`, and set **Application Detection Level** to **None**.
 
 #### Q: Why does Windows Defender / my antivirus sometimes warn about `version.dll`?
-**A:** `version.dll` is an unsigned native C++ proxy DLL that hooks DirectX and Unity IL2CPP memory, so automated machine-learning scanners can occasionally false-flag new builds right after upload. The entire mod is **100% open source** on GitHub (and built transparently via GitHub Actions `build.yml`) so anyone can inspect the code or compile it from source. Starting in `v0.7.3-alpha`, the built-in update checker is strictly read-only (no binary downloading or external extractors) so Windows Defender scans it cleanly.
+**A:** `version.dll` is an unsigned native C++ proxy DLL that hooks DirectX and Unity IL2CPP memory, so automated machine-learning scanners can occasionally false-flag new builds right after upload. Releases are compiled cleanly via GitHub Actions with no binary packers/protectors, and the built-in update checker is strictly read-only (no binary downloading or external extractors) so Windows Defender scans it cleanly.
 
 ---
 
@@ -206,7 +209,7 @@ SpeedMultiplier=2.00
 > [!IMPORTANT]
 > **Please read this disclaimer carefully before using this software.**
 
-1. **Non-Commercial & Fan-Made**: This modification is an independent, non-commercial, open-source fan project developed strictly for educational, research, and single-player entertainment purposes.
+1. **Non-Commercial & Fan-Made**: This modification is an independent, non-commercial fan project developed strictly for educational, research, and single-player entertainment purposes.
 2. **Intellectual Property**: **Kingdom Two Crowns**, its assets, artwork, audio, trademarks, and associated intellectual property are the exclusive property of **Raw Fury**, **Fury Studios**, and **Coatsink**. The creators of this modification claim no ownership over any original game assets or trademarks.
 3. **No Redistribution of Proprietary Assets**: This software does NOT contain, package, or distribute any copyrighted game binaries, proprietary art, sound, or game code. It operates solely as a dynamic runtime memory interop module (`version.dll`) linking user-owned game files on the user's local machine.
 4. **Offline & Single-Player Intended**: This modification is designed exclusively for offline and single-player gameplay. It is not intended to bypass software copy protection, DRM, or gain unfair advantage in competitive network environments.

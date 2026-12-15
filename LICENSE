@@ -1,21 +1,35 @@
-MIT License
+Kingdom Enhanced — Proprietary License (All Rights Reserved)
 
-Copyright (c) 2026 Zaykus
+Copyright (c) 2026 Zaykus. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Personal Use Grant
+You are granted a limited, non-exclusive, revocable license to download,
+install, and use compiled binary releases of Kingdom Enhanced solely for
+personal, non-commercial gameplay of Kingdom Two Crowns.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Restrictions
+Without prior written permission from the author (Zaykus), you may NOT:
+  - Copy, port, adapt, or reuse the source code, UI layouts, localization
+    dictionaries, or reverse-engineered implementation of this mod in
+    another mod or software project.
+  - Redistribute, re-upload, mirror, or repackage the mod or its binaries
+    (including in modpacks or on third-party sites).
+  - Decompile, disassemble, or reverse-engineer compiled releases for the
+    purpose of creating derivative or competing mods.
+  - Sell or commercially exploit this mod or any portion of it.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. Prior Open-Source Versions
+Versions publicly released prior to v0.8 under the MIT License remain subject
+to the MIT License terms as published at the time of their release. All
+versions, features, and source code from v0.8 onward are governed exclusively
+by this All Rights Reserved license.
+
+4. Third-Party Components
+This software includes third-party open-source libraries (Dear ImGui and
+MinHook/HDE) licensed under their respective permissive licenses. See
+THIRD_PARTY_NOTICES.txt for full license texts and copyright notices.
+
+5. Disclaimer
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. THE AUTHOR SHALL NOT BE LIABLE FOR ANY CLAIM, DAMAGES, OR LOSS
+(INCLUDING SAVE DATA LOSS) ARISING FROM THE USE OF THIS SOFTWARE.

@@ -1,210 +1,237 @@
 <div align="center">
 
+<img width="100%" alt="Kingdom Enhanced — Native C++20 Expansion for Kingdom Two Crowns" src="docs/assets/banner.jpg" />
+
+<br/>
+
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.7.5--alpha-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DirectX%2011%20%2F%2012)-blue.svg)](#)
-[![Unity Engine](https://img.shields.io/badge/Unity-IL2CPP%2064--bit-lightgrey.svg)](#)
+[![Release](https://img.shields.io/badge/Release-v0.8.0-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.0)
+[![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
+[![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)
 [![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red.svg)](#legal-disclaimer--eula-compliance)
 
 > [!NOTE]
 > This repository is the official **Releases, Issues, and Discussions** hub for **Kingdom Enhanced**. Starting with `v0.8+`, source code is maintained privately (**All Rights Reserved**; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)).
 
-**Kingdom Enhanced** is a high-performance native C++ enhancement modification and quality-of-life suite for **Kingdom Two Crowns** (IL2CPP 64-bit, DirectX 11 & DirectX 12). 
+**Kingdom Enhanced** is a standalone native C++20 expansion, tactical HUD, and sandbox suite for **Kingdom Two Crowns** (`v2.5.5`, 64-bit IL2CPP, DirectX 11 & DirectX 12) — zero mod loaders required, just drop `version.dll` into your game folder and press **`F1`**.
 
-Created by **Zaykus** as the official standalone continuation and complete native rewrite of the original Kingdom Enhanced project (also known as KTC-mod), engineered from the ground up to restore, stabilize, and dramatically expand the game's modding capabilities with zero external mod loader dependencies.
-
-<br/>
-
-<img width="750" alt="Kingdom Enhanced Banner" src="https://raw.githubusercontent.com/Zaykus/KingdomEnhanced/main/Menu.png" />
+[Preview Gallery](#in-game-preview-gallery) •
+[What's New in v0.8.0](#whats-new-in-v080) •
+[Features](#features) •
+[Hotkeys](#default-controls--hotkeys) •
+[Installation](#installation) •
+[FAQ](#frequently-asked-questions-faq)
 
 </div>
 
 ---
 
+## In-Game Preview Gallery
+
 <div align="center">
 
-## What's New in v0.7.5-alpha
+<table>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/assets/preview_map_icons_comparison.png" alt="Island Map 11x11 Pixel-Art Overhaul — All 14 Symbols" width="100%" /><br/>
+      <b>11×11 Multi-Color Shaded Pixel-Art Island Map (All 14 Symbols)</b><br/>
+      <sub>Jeweled Monarch Crown, Horned Greed Wave mask, masonry walls with HP warning dots &amp; crisp landmarks</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview_v080_tsukuyomi_hud.jpg" alt="Tsukuyomi Retaliation Moon &amp; Bottom Waterline HUD" width="100%" /><br/>
+      <b>Tsukuyomi Retaliation Moon &amp; Waterline HUD</b><br/>
+      <sub>Real moving moon with native water reflection, bottom pixel map &amp; open sky</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview_v080_bleeding_eye.jpg" alt="Bleeding Eye Blood Moon &amp; Diegetic Crimson-Gold HUD" width="100%" /><br/>
+      <b>Bleeding Eye Blood Moon &amp; Diegetic HUD Theme</b><br/>
+      <sub>Live Monarch gaze tracking, Blood Moon Astrolabe dial &amp; crimson-gold trim</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview_m3_skills.jpg" alt="5 Playstyle Skill Branches — 15 Spendable SP Nodes" width="100%" /><br/>
+      <b>5 Playstyle Skill Branches (15 SP Nodes + Respec)</b><br/>
+      <sub>Nature, Archery, Fortification, Economy &amp; Vanguard + <code>[R]</code> Commander's Rally</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview_v080_possession.png" alt="Royal Possession — Refined Pixel Crest, Foot Halo &amp; Slim Bar" width="100%" /><br/>
+      <b>Royal Possession ("Play As Any Unit")</b><br/>
+      <sub>Possessed Knight <code>[F]</code> dash-charge, pixel overhead crest, foot halo &amp; active-only Quick-Bar</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview_m5_narrator.jpg" alt="Royal Chronicler / Narrator Subtitles" width="100%" /><br/>
+      <b>Optional Royal Narrator / Chronicler</b><br/>
+      <sub>0ms event commentary cards + optional off-thread Windows SAPI5 voice</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/preview_menu_v080_player.jpg" alt="Overhauled 11-Tab Royal Menu (Sandbox Mode)" width="100%" /><br/>
+      <b>Overhauled 11-Tab Menu (Sandbox Mode)</b><br/>
+      <sub>Tracked gold sliders, clickable numeric inputs, Reset buttons &amp; selective tooltips</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/assets/preview_menu_v080_settings.jpg" alt="Story Mode Settings, Tooltips &amp; Design &amp; Visuals" width="75%" /><br/>
+      <b>Story Mode Settings &amp; Design &amp; Visuals</b><br/>
+      <sub>Default 5-tab Story Mode, opt-in Sandbox unlock, 7 languages &amp; custom Moon selectors</sub>
+    </td>
+  </tr>
+</table>
 
 </div>
 
-`v0.7.5-alpha` is our biggest quality-of-life, menu design, and performance update yet — rebuilt around player feedback and compatible with **Kingdom Two Crowns v2.4.6 – v2.5.1 (including Pharaoh Lands DLC)**:
+---
 
-- **Brand-New 10-Tab Menu Redesign**:
-  - Replaced the old cluttered `Cheats` / `Lab` / `Actions` layout with **10 clean, purpose-built tabs** and zero duplicate controls:
-    1. **Player** — Survival & Cooldowns (God Mode, Infinite Stamina, No Tool/Mount Cooldowns, Charge Damage Boost, Auto-Feed Mount, Aura Duration), Movement & Scaling (Travel Speed, Game Speed, Player Scale, Auto-Gallop), Quick Teleport, and all 12 Divine Weapons with Artemis/Thor/Ra sliders.
-    2. **Economy** — Quick Resources, Big Bag (`100`–`1000`), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Nearby Coin Shrines, Coin/Bag multipliers, and the full Royal Banker Vault (Deposit/Withdraw/Sweep + Auto-Bank Overflow + Auto-Sweep).
-    3. **Army** — Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, Drop Tools & Weapons, Squad Rally (L/R), Archery & Unit Buffs (Fire Arrows, Fire Rate, Elite Knights with 3 sliders, Berserker Rage, Ninja Speed), and Siege Weaponry (Ballista, Catapult + Fire Barrels + +5 Loader, Space Boulder).
-    4. **Kingdom** — Time, Weather & Seasons, Kingdom & Technology (Castle Upgrade, Repair Walls, Indestructible Walls, Auto-Repair Damaged Walls, Complete Boat, Stone/Iron Tech), Builders & Forest (Instant Build, Hyper Builders, Clear Forest, Cut Selected Trees, Auto-Chop, Protect Vagrant & Merchant Camps), and Population & Wildlife (Larger Camps, Rapid Citizen Housing, Animal Spawn Boost, Recruit Cap, Camp Max Vagrants & Spawn Rate).
-    5. **Spawner** — Spawn Citizens, Hermits, Animals, Mounts, and Greed at your chosen location.
-    6. **Hard Mode** — Custom difficulty multipliers (Waves, Speed, Portals, Queen HP, Threat) & No Crown Stealing.
-    7. **Monitor** — Live census, POI list, Encyclopedia Catalog, and Tactical Radar.
-    8. **Music Hub** — Full in-game soundtrack jukebox, pitch/speed, repeat/shuffle, favorites, and track lock.
-    9. **Settings** — 7 Languages, HUD & Overlay toggles, UI/Font scaling presets (`1080p`/`1440p`/`4K`), full Hotkeys customization, Quick Presets (`QoL Only`, `Sandbox`, `Hardcore`), and 2 Custom Save/Load Profile Slots.
-    10. **Logs** — Live filterable runtime log viewer (`All`, `Action`, `Success`, `Error`, `Detail`).
-- **New Quality-of-Life & Gameplay Features**:
-  - **Blood Moon Countdown**: Live `Blood Moon: Xd` / `Blood Moon TONIGHT` indicator built right into the Top-Center HUD.
-  - **Auto-Repair Damaged Walls**: Automatically heals damaged walls back to full health while keeping Greed damage realistic (with **Indestructible Walls** renamed for clarity).
-  - **Auto-Feed Mount & Auto-Gallop**: Keep your mount permanently well-fed without grazing, and enable automatic sprinting while moving.
-  - **Auto-Pay Nearby Coin Shrines**: Automatically pays nearby coin-based shrines as you ride past (strictly coins only — never auto-spends Gems).
-  - **Expanded Remote Shop Hotkeys (`1`–`7`)**: Buy **Archer (`1`)**, **Worker (`2`)**, **Farmer (`3`)**, **Pike/Ninja/Javelin (`4`)**, **Fire Barrel (`5`)**, **Knight Banner (`6`)**, and **Iron Sword (`7`)** from anywhere on the island.
-  - **Config Presets & Custom Save Slots**: Switch instantly between **QoL Only**, **Sandbox**, and **Hardcore**, or save/load up to **2 custom personal profiles**.
-  - **Unit, Siege & World Controls**: **Elite Knights** (sliders for Squad Size, Coin Capacity, and Shield HP), **Catapult Fire Barrels & +5 Barrel Loader**, **Vagrant Camp Capacity & Spawn Rate** sliders, **Customizable Launch Boulder Hotkey** (rebind or disable `Space` in Settings), plus **Farm Output Boost**, **Animal Spawn Boost**, **Berserker Rage**, **Ninja Speed Boost**, **Rapid Citizen Housing**, and **Charge Damage Boost**.
-- **Major Performance, Smoothness & Stability Overhaul**:
-  - **Much Faster First Load**: Eliminated the first-load freeze when entering a world so the mod and HUD appear smoothly without stalling the game.
-  - **Silky-Smooth Movement & Radar**: Fixed micro-stutter while riding/dismounting, smoothed out island transitions, and optimized map/radar updates for large late-game kingdoms.
-  - **Stronger Camp Protection & Bug Fixes**: Hardened **Protect Vagrant Camps** and **Protect Merchant Camp** so camps stay safe even if nearby trees are cleared, and fixed **Buoyant Currency** so saved/overflow coins can always be picked back up cleanly.
+## What's New in `v0.8.0`
+
+`v0.8.0` transforms **Kingdom Enhanced** from a sandbox trainer into a balanced gameplay expansion. Fresh installs open cleanly in **Enhanced Story Mode**, while cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+
+### Story Mode vs. Sandbox Mode
+
+| Mode | What's Available | Best For |
+| :--- | :--- | :--- |
+| **Enhanced Story Mode** *(Default)* | Conquest Quests, 5 Skill Branches, Portal Spoils, Retaliation Scaling, Challenge Presets, Base Royal Possession (`P`), Waterline Map (read-only), Monitor, Music Hub, Pre-Dusk Recall Bell (`B`), Photo Mode (`F9`), Custom Moons & Engine Fixes | Full vanilla-faithful playthroughs with deeper progression and zero accidental cheating |
+| **Sandbox & Cheats Mode** *(Opt-In in Settings)* | Everything above **plus** Player, Economy, Army, Kingdom, Spawner, Hard Mode, Possession Hero Mode (`Shield` / `Rapid` / `Speed` / `[X]` Summon Monarch), cheat hotkeys, and map right-click / double-click teleport & destroy actions | Testing builds, creative kingdoms, custom challenges, and classic trainer play |
+
+> Switching back from **Sandbox Mode** to **Story Mode** automatically preserves your Sandbox sliders, cheats, and Hero Mode settings in `KingdomEnhanced_Sandbox.ini` and restores them whenever you re-enable Sandbox. Existing `v0.7.5-alpha` configs migrate automatically.
+
+### Key Highlights
+- **Conquest Mode, 5-Branch Quest Tree & 15 Skill Nodes** — Balanced Coin/Gem Portal Spoils, scalable Retaliation waves (`0.0x`–`2.0x`), Portal Threat Previews, Post-Wave Summary banners, 15 tiered quests with `[J]` Banker interaction & speech bubbles, Challenge Presets (`Standard`, `Ironman`, `Speedrun`, `Peaceful`), and **`[R]` Commander's Rally** with full SP Respec.
+- **Royal Possession (`P`)** — Step off the Monarch and directly play as Archers, Knights (`[F]` Dash-Charge), Builders (`[F]` Auto-Build), Farmers (`[F]` Auto-Farm), Pikemen, Ninjas, Berserkers, Javelin Throwers, Shield Peasants, Dogs, and Boars across all 6 DLCs (including Dead Lands).
+- **Custom Moons (`Settings → Design & Visuals`)** — Animated **Bleeding Eye Blood Moon** (live Monarch gaze tracking, dripping blood & `4.8s` shatter reveal) and spinning **Tsukuyomi Retaliation Moon**, both toggleable back to **Normal (Vanilla)**.
+- **Bottom-Waterline 11×11 Pixel-Art Map & Diegetic HUD** — Shaded pixel icons over the bottom water reflection, live hover telemetry (Wall HP %, camp counts, coin/gem costs), Waterline Event Ripples, optional **Diegetic Pixel-Art HUD Theme** with Day/Night Astrolabe dial, Global HUD Opacity & Idle Auto-Fade, and Dawn Kingdom Ledger.
+- **Menu UX Overhaul & Quick-Search (`Ctrl+K`)** — Live search across `80+` controls, `★ Favorites` pinning, clickable numeric slider inputs, selective 1-line hover tooltips (`Show Detailed Tooltips`), Keybind Conflict Highlighter, and One-Click Sanitized Diagnostic Export.
+- **Pre-Dusk Recall Bell (`B` / Auto Dusk) & Comfort Extras** — Pulls workers, farmers, archers, pikemen, knights, and squads inside walls; plus Drop-Free Vault Streaming, Smart Auto-Mount Recovery, Per-Mood Ambient Weather, **Royal Narrator** (OFF by default), **Skip Tutorial Ghost** (OFF by default), **Cinematic Photo Mode** (`F9`/`F10`), and optional **Discord Rich Presence**.
+- **Vanilla Engine Fix Pack (`v2.5.5`)** — Optional 18-hook suite eliminating late-game stutters, throttling background PlayFab polling, silencing combat log spam, plugging memory leaks, optimizing 100+ light rendering, and exposing 3 hidden vanilla rules.
 
 <details>
-<summary><b>Earlier v0.7.0 – v0.7.4 Highlights (for players upgrading from v0.6.x)</b></summary>
+<summary><b>Earlier v0.7.0 – v0.7.5-alpha Highlights (for players upgrading from v0.6.x)</b></summary>
 
-- **Full Pharaoh Lands DLC Support**: All 4 Pharaoh Divine Weapons (**Staff of Ra** with custom sliders, **Book of the Dead**, **Flail of Anubis**, **Scepter of Khonsu**), all 7 Pharaoh Mounts (**Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, **Skeleton Horse**), **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, **Drop Javelin / Papyrus Scroll / Scythe**, and sandstorm suppression.
+- **Full Pharaoh Lands DLC Support**: All 4 Pharaoh Divine Weapons (**Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, **Scepter of Khonsu**), 7 Pharaoh Mounts (**Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, **Skeleton Horse**), **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, and sandstorm suppression.
 - **Royal Music Hub**: Full native soundtrack jukebox with seekbar, speed/pitch (`0.50x`–`2.00x`), repeat/shuffle, lock track, favorites, Music-Only Mode, and media hotkeys.
-- **Quick Teleport, Cut Selected Trees (`T`), Auto-Chop, 1 Coin Everything, Mount Ability No Cooldown & Always Show Cursor**.
+- **10-Tab Menu Redesign, Blood Moon Countdown, Auto-Repair Walls, Auto-Feed Mount, Auto-Gallop, Auto-Pay Coin Shrines & Remote Shop (`1`–`7`)**.
 - **DirectX 11/12 Hardening, Read-Only Update Notifier & Full 7-Language Localization** (EN, ZH, KO, ES, DE, FR, AR RTL).
 
 </details>
 
 ---
 
-<div align="center">
-
 ## Features
 
-</div>
+### Core Story Mode Features *(Always Available)*
+1. **Conquest** — Overview, Retaliation Wave Intensity & Per-Island Scaling, Portal Spoils & Threat Preview, Post-Wave Summary, 5-Branch Quest Journal, 5-Island Campaign Tracker, 15 Spendable Skill Nodes (`[R]` Rally + Respec), Challenge Presets & optional Royal Narrator.
+2. **Monitor** — Live 2-row Top-Left census strip, Island POIs list, Encyclopedia Catalog, and Tactical Radar (teleports locked in Story Mode).
+3. **Music Hub** — Full campaign/biome soundtrack jukebox, live seekbar, speed/pitch (`0.50x`–`2.00x`), Repeat/Shuffle, Lock Track, persistent Favorites, Music-Only Mode & media hotkeys.
+4. **Settings** — Story/Sandbox Mode switch, 7 Languages (EN, ZH, KO, ES, DE, FR, AR RTL), **Design & Visuals** (Custom Moons, Rounded Capsule Map, Diegetic HUD Theme, Stamina Style), Module Toggles (`Show Detailed Tooltips`, `Hide Obtained Hermits & Lit Statues`), UI/Font 4K scaling presets, full Hotkey rebinding, Keybind Conflict Highlighter, Presets & 2 Custom Profile Slots, Discord Rich Presence, and Diagnostic Export.
+5. **Logs** — Live filterable runtime activity log (`All`, `Action`, `Success`, `Error`, `Detail`).
 
-### 1. Player, Economy & Royal Banking
-- **Survival & Mount QoL**: Invincible Mode, Infinite Stamina, No Tool/Mount Cooldowns, **Auto-Feed Mount**, **Auto-Gallop**, Charge Damage Boost, Travel/Game Speed multipliers, Player Scale, and Quick Teleport (Town Center, Farmland Cycle, Left/Right Wall).
-- **Divine Artifacts & Relics**: Equip and customize all 12 legendary weapons (including Thor's Hammer, Artemis's Bow, Staff of Ra, Book of the Dead, Flail of Anubis, Scepter of Khonsu, and more).
-- **Expanded Royal Purse & Economy**: Big Bag presets (`100`–`1000` coins), **1 Coin Everything**, **Buoyant Currency**, **Farm Output Boost**, **Auto-Pay Nearby Coin Shrines**, Coin Income & Bag Drop multipliers.
-- **Royal Banker Vault Controls**: Deposit/Withdraw directly, **Smart Ground Coin Sweeper**, and **Auto-Bank Overflow**.
-
-### 2. Army, Siege & Tactical Defense
-- **Military & Squad Control**: Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, and Left/Right **Knight Squad Rally**.
-- **Drop Tools & Weapons**: Drop Bows, Hammers, Scythes, Pikes, Katanas, Javelins, Papyrus Scrolls, and Norse Round Shields anywhere on the island.
-- **Unit Buffs & Archery**: Standalone Flaming Arrows, independent Ground Archer & Watchtower fire rates, **Elite Knights** (with Squad Size, Coin Capacity, and Shield HP sliders), **Berserker Rage**, and **Ninja Speed Boost**.
-- **Siege Weaponry**: Ballista helpers, **Catapult Fire Barrels & +5 Loader**, and customizable **Launch Catapult Boulder** hotkey.
-
-### 3. Kingdom, Builders & World Controls
-- **Walls, Castle & Boat**: One-click Castle Upgrade, Instant Wall Repair, **Indestructible Walls**, **Auto-Repair Damaged Walls**, Stone/Iron Tech unlocks, and **Complete & Launch Boat**.
-- **Builders & Forest**: Instant Build, Hyper Builders, **Cut Selected Trees (`T`)**, **Auto-Chop**, Smart Edge-Wall Forest Clearing, and hardened **Protect Vagrant Camps** & **Protect Merchant Camp** shields.
-- **Time, Weather & Population**: Instant Season/Weather switches, Lock Summer, Clear Weather, Skip Phase/Day, Disable Blood Moon, **Larger Camps**, **Rapid Citizen Housing**, **Animal Spawn Boost**, and **Camp Capacity & Spawn Rate** sliders.
-
-### 4. Spawner & Hard Mode
-- **Full Spawner**: Spawn Citizens, Hermits, Animals, all 27+ Mounts across every DLC, and all Greed types at your chosen target location (Monarch, Castle, Left Wall, or Right Wall).
-- **Custom Hard Mode**: Scale Greed wave size, speed, portal strength, Queen HP, threat level, and toggle No Crown Stealing.
-
-### 5. Symmetrical Panoramic Minimap (M), Monitor HUD (F4) & Top Bar (F5)
-- **Dead-Center Castle Minimap**: Real-time tracking of Monarch, Castle, Walls, Portals, Vagrant Camps, Merchant House, Hermits, Steeds, and Greed (`Ctrl+F` toggles Full Island Reveal; right-click any icon for Teleport/Actions).
-- **Live Monitor HUD & Blood Moon Countdown**: Real-time citizen census, fortifications, economy, mount stamina (`N`), and a live **Blood Moon Countdown** on the Top-Center HUD (`F5`).
-- **Profiles & Presets**: Instant **QoL Only**, **Sandbox**, and **Hardcore** presets plus **2 Custom Save/Load Profile Slots**, UI/Font scaling presets (`1080p`/`1440p`/`4K`), and full **7-language localization** (including RTL Arabic).
-
-### 6. Royal Music Hub
-- **In-Game Soundtrack Jukebox**: Browse and play any track from the active campaign/biome with live seekbar, Speed/Pitch (`0.50x`–`2.00x`), Repeat/Shuffle, **Lock Track**, persistent **Favorites**, **Music-Only Mode**, smooth crossfades, and custom media hotkeys.
+### Sandbox & Cheats Mode Features *(Unlocked via `Settings → Unlock Sandbox & Cheats Mode`)*
+6. **Player** — God Mode, Infinite Stamina, No Tool/Mount Cooldowns, Auto-Feed Mount, Auto-Gallop, Speed & Animation Scaling, Charge Damage Boost, Quick Teleport, all 12 Divine Weapons, and **Royal Possession Hero Mode** (Shield / Rapid / Speed / `[X]` Summon Monarch).
+7. **Economy** — Quick Coins/Gems, Big Bag (`100`–`1000`), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Coin Shrines, Global Ground Coin Sweep & Royal Banker Vault controls.
+8. **Army** — Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, Drop Tools & Weapons, Squad Rally (L/R), Fire Arrows, Elite Knights, Berserker Rage, Ninja Speed & Ballista/Catapult reload controls (`0.10x`–`2.00x`).
+9. **Kingdom** — Weather/Seasons, Lock Summer, Persistent Clear Weather, Day Time Scale, Instant Build, Cancel Construction & Refund, Unmark Trees & Refund, Mark Any Interior Tree, Camp Protection, Larger Camps, Rapid Citizen Housing & 3 Hidden Vanilla Rules.
+10. **Spawner** — Citizens, Hermits, Animals, 27+ Regional Mount Variants (with cross-DLC persistence), and Greed at your chosen target location.
+11. **Hard Mode** — Custom wave size, enemy speed, portal spawn rate, Greed Queen HP, Director Threat multipliers & No Crown Stealing.
 
 ---
-
-<div align="center">
 
 ## Default Controls & Hotkeys
 
-</div>
-
+### Core Hotkeys *(Story Mode & Sandbox)*
 | Hotkey | Action |
-|---|---|
-| **F1** or **Insert** | Toggle Main Enhancement Menu |
-| **F4** | Toggle Kingdom Monitor HUD |
-| **F5** | Toggle Top-Center Status Bar HUD (configurable or sync with F4) |
-| **M** | Toggle Symmetrical Panoramic Top Minimap |
-| **N** | Toggle Mount Stamina Gauge |
-| **Ctrl + F** | Toggle Minimap Full Island Reveal |
-| **Spacebar** | Launch Catapult Boulder (customizable or disableable in Settings) |
-| **C** | Drop Coins (Configurable burst amount) |
-| **G** | Drop Gems (Configurable burst amount) |
-| **T** | Cut Selected / Marked Trees (Configurable) |
-| **F** | Trigger Equipped Divine Weapon Special Ability |
-| **1 – 7** | Remote Shop Instant Buy (`1` Archer, `2` Worker, `3` Farmer, `4` Pike/Ninja/Javelin, `5` Fire Barrel, `6` Knight Banner, `7` Iron Sword) |
+| :--- | :--- |
+| **`F1`** or **`Insert`** | Toggle Main Menu (`Ctrl+K` Quick-Search) |
+| **`P`** | Toggle Royal Possession (`Q`/`E` Unit · `Tab` / `1`–`7` Role · `F` Special · `R` Rally) |
+| **`J`** | Accept / Claim Conquest Quests at Royal Banker or Keep |
+| **`B`** | Ring Pre-Dusk Recall Bell |
+| **`M`** / **`N`** | Toggle Bottom-Waterline Map / Mount Stamina Gauge |
+| **`F4`** / **`F5`** | Toggle Monitor Strip / Top-Center Status Bar HUD |
+| **`F9`** / **`F10`** | Cinematic Photo Mode / Freeze Frame |
 
-*All hotkeys (including Remote Shop, Launch Boulder, Auto-Chop Trees, and Music Play/Pause & Next Track) can be customized or disabled in-game via **Menu -> Settings -> Hotkeys** or directly in `KingdomEnhanced.ini`.*
+### Sandbox-Only Hotkeys *(Requires Sandbox Mode)*
+| Hotkey | Action |
+| :--- | :--- |
+| **`C`** / **`Z`** | Drop Coins / Drop Gems |
+| **`T`** | Cut Selected / Marked Trees |
+| **`Spacebar`** | Launch Catapult Boulder (rebindable / disableable) |
+| **`1` – `7`** | Remote Shop Instant Buy (Archer, Worker, Farmer, Pike/Ninja/Javelin, Fire Barrel, Knight Banner, Iron Sword) |
+| **`X`** | Summon Parked Monarch to Possessed Unit |
+
+*All hotkeys can be customized or disabled via **Settings → Hotkeys** or directly in `KingdomEnhanced.ini`.*
 
 ---
-
-<div align="center">
 
 ## Installation
 
-</div>
+1. Download **`KingdomEnhanced-v0.8.0.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.0)**.
+2. Extract **`version.dll`** into your **Kingdom Two Crowns** game folder (next to `KingdomTwoCrowns.exe`):
+   - *Example Steam path:* `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
+3. Launch the game and press **`F1`** to open the menu.
+4. *(Upgrading from `v0.7.5-alpha`?)* Simply replace **`version.dll`** — your settings and Sandbox preferences migrate automatically.
 
-1. Download the latest release archive (`KingdomEnhanced-v0.7.5-alpha.zip`).
-2. Extract the archive contents (`version.dll` and `README.txt`).
-3. Move `version.dll` directly into your Kingdom Two Crowns game folder (the directory containing `KingdomTwoCrowns.exe`):
-   - *Example Steam path*: `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
-4. Launch the game normally and press **F1** to open the menu (`KingdomEnhanced.ini` is auto-generated on first launch).
+> Verify file integrity against the attached **`SHA256SUMS.txt`**. Only one `version.dll` proxy mod can be in the game folder at a time.
 
 ### Uninstallation
-Simply delete `version.dll` and `KingdomEnhanced.ini` from your game folder. The original game files remain completely untouched.
+Delete `version.dll` (and optionally `KingdomEnhanced*.ini` and `KingdomEnhanced.log`) from your game folder. Original game files and vanilla saves remain completely untouched.
 
 ---
 
-<div align="center">
-
 ## Configuration (`KingdomEnhanced.ini`)
 
-</div>
-
-The mod automatically generates and maintains `KingdomEnhanced.ini` in the game directory. Settings can be edited live via the **F1** in-game menu or manually with any text editor:
+Settings are generated and maintained automatically in your game folder (and saved Sandbox overrides live separately in `KingdomEnhanced_Sandbox.ini`):
 
 ```ini
 [General]
 Language=English      ; English, Chinese, Korean, Spanish, German, French, Arabic
+UnlockSandboxMode=0   ; 0 = Enhanced Story Mode (default), 1 = Sandbox & Cheats Mode
+
+[Design]
+BloodMoonStyle=1      ; 1 = Bleeding Eye Moon, 0 = Normal (Vanilla)
+RetaliationMoonStyle=1; 1 = Tsukuyomi Moon, 0 = Normal (Vanilla)
 
 [Modules]
-EnableMinimap=1       ; Panoramic top radar map
+EnableMinimap=1       ; Bottom-waterline pixel-art map
 EnableStaminaBar=1    ; Mount stamina gauge
-EnableHotkeys=1       ; Boulder/teleport hotkeys
+ShowDetailedTooltips=1
 UIScale=1.00          ; 0.75x - 2.50x display scale
-BoldFont=0            ; 1 = Bolder text font
-MonitorAlpha=0.55     ; Translucency of F4 HUD
 
-[Cheats]
-GodMode=0
-InfiniteStamina=1
-SpeedMultiplier=2.00
+[Possession]
+ShowOverheadMarker=1
+ShowGoldOutline=1
 ```
 
 ---
 
-<div align="center">
-
 ## Frequently Asked Questions (FAQ)
 
-</div>
+#### Q: Where did the Player / Economy / Army / Kingdom / Spawner / Hard Mode tabs go in `v0.8.0`?
+**A:** Fresh `v0.8.0` installs launch in **Enhanced Story Mode** to preserve balanced progression. Open **`Settings`** and toggle **Unlock Sandbox & Cheats Mode** to reveal all 11 tabs, cheat hotkeys, and map teleports/destroys. Turning it back off cleanly saves your Sandbox config for later.
 
 #### Q: Does this mod work with the latest Steam / GOG release of Kingdom Two Crowns?
-**A:** Yes. The mod is built against the 64-bit Unity IL2CPP runtime with native DirectX 11 and DirectX 12 renderers.
+**A:** Yes — verified live on **Kingdom Two Crowns `v2.5.5`** (64-bit Unity IL2CPP) across both DirectX 11 and DirectX 12.
 
 #### Q: Do I need BepInEx, MelonLoader, or Mono?
-**A:** No. Kingdom Enhanced is completely standalone. It operates via a native proxy DLL without requiring any third-party mod loader or external runtime framework.
-
-#### Q: Will this cause lag or game stutter?
-**A:** No. All rendering is synchronized to the native swapchain present pipeline, and engine interactions run asynchronously on Unity's main thread to prevent frame drops, lag, or stutter.
+**A:** No. Kingdom Enhanced is 100% standalone via a native `version.dll` proxy — zero external mod loaders required.
 
 #### Q: Can I use this on all DLCs?
 **A:** Yes. Fully compatible with Medieval (Classic), Shogun, Dead Lands, Norse Lands, Call of Olympus, and Pharaoh Lands.
 
-#### Q: The mod loads in `KingdomEnhanced.log` and hotkeys work, but the overlay/menu is not visible on screen. How do I fix it?
-**A:** Overlay tools such as **RivaTuner Statistics Server (RTSS)** / **MSI Afterburner** can conflict with the DirectX overlay hook. Open **RivaTuner Statistics Server**, add `KingdomTwoCrowns.exe`, and set **Application Detection Level** to **None**.
+#### Q: The mod loads in `KingdomEnhanced.log` and hotkeys work, but the overlay is not visible. How do I fix it?
+**A:** Overlay tools such as **RivaTuner Statistics Server (RTSS)** / **MSI Afterburner** can conflict with the DirectX hook. Add `KingdomTwoCrowns.exe` in RTSS and set **Application Detection Level** to **None**.
 
 #### Q: Why does Windows Defender / my antivirus sometimes warn about `version.dll`?
-**A:** `version.dll` is an unsigned native C++ proxy DLL that hooks DirectX and Unity IL2CPP memory, so automated machine-learning scanners can occasionally false-flag new builds right after upload. Releases are compiled cleanly via GitHub Actions with no binary packers/protectors, and the built-in update checker is strictly read-only (no binary downloading or external extractors) so Windows Defender scans it cleanly.
+**A:** `version.dll` is an unsigned native C++ proxy DLL, so heuristic scanners can occasionally false-flag new builds. Every official release is scanned with Windows Defender (`0` threats) and ships with **`SHA256SUMS.txt`** so you can verify integrity before adding an exclusion.
 
 ---
 
-<div align="center">
-
 ## Legal Disclaimer & EULA Compliance
-
-</div>
 
 > [!IMPORTANT]
 > **Please read this disclaimer carefully before using this software.**
@@ -218,17 +245,10 @@ SpeedMultiplier=2.00
 
 ---
 
-<div align="center">
-
 ## Credits & Acknowledgments
 
-</div>
-
-- **Zaykus** — Lead Developer  
-  Architecture, Native C++ Suite, Accessibility systems, DirectX 12 Hook & UI everything lol
-- **Abevol** — Framework & Engine Research  
-  Engine analysis and IL2CPP reverse engineering groundwork + open source mod ([https://github.com/abevol](https://github.com/abevol))
-- **Community Testers and special thanks to Zeternal-1**  
-  Accessibility validation, testing, profiling, and community feedback
+- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0` Expansion)
+- **@Zeternal-1 & Community Testers** — Extensive multi-build testing across campaigns & DLCs, detailed bug reports, tooltip/UX suggestions, and gameplay/design feedback
 - **Dear ImGui** (Omar Cornut) — Immediate mode graphical user interface library
-- **MinHook** (Tsuda Kageyu) — The Minimalistic x86/x64 API Hooking Library
+- **MinHook** (Tsuda Kageyu) — Minimalistic x86/x64 API Hooking Library
+- **Kiero** — Universal DirectX hooking helper

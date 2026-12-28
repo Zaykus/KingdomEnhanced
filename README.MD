@@ -6,7 +6,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.8.0-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.0)
+[![Release](https://img.shields.io/badge/Release-v0.8.1-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.0)
 [![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
 [![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)

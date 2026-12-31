@@ -6,7 +6,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.8.4-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.4)
+[![Release](https://img.shields.io/badge/Release-v0.8.5-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.5)
 [![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
 [![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)
@@ -21,7 +21,7 @@
 [Features](#features) •
 [Preview Gallery](#in-game-preview-gallery) •
 [Installation](#installation) •
-[Latest Release Notes](#latest-release-notes-v084) •
+[Latest Release Notes](#latest-release-notes-v085) •
 [FAQ](#frequently-asked-questions-faq)
 
 </div>
@@ -163,7 +163,7 @@ It expands normal campaigns and optional sandbox play with:
 
 ## Installation
 
-1. Download **`KingdomEnhanced-v0.8.4.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.4)**.
+1. Download **`KingdomEnhanced-v0.8.5.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.5)**.
 2. Extract **`version.dll`** into your **Kingdom Two Crowns** game folder (next to `KingdomTwoCrowns.exe`):
    - *Example Steam path:* `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
 3. Launch the game and press **`F1`** to open the menu.
@@ -202,11 +202,17 @@ ShowGoldOutline=1
 
 ---
 
-## Latest Release Notes (v0.8.4)
+## Latest Release Notes (v0.8.5)
 
-`v0.8.4` is the current stable release. It is a focused community follow-up that adds the **Outermost Walls Only** map toggle, distinct **Dock Portal / Teleporter / Lighthouse** icons, and fixes the newly reported issues: retaliation escalation now uses vanilla global portal scaling by default (Per-Island scaling is opt-in), Catapults no longer fire into Cliff Portal caves, Pikemen get their own census icon, the Dog keeps pace with player speed boosts, and the citizen count / DropTool after sailing is fixed. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+`v0.8.5` is the current stable release. It is a polish and bug-fix update: new campaigns now reliably reset old quest and skill progress (including after restarting the game or quitting on Day 1), **Outermost Walls Only** applies immediately, possession quick-bar clicks no longer click through to the game, and the Dawn Ledger stays accurate when the Kingdom Card is hidden. It also restyles the **Dock Portal** map icon to fit the medieval palette and adds distinct Kingdom Monitor census icons for Berserkers, Ninjas, Javelin Throwers, and Vagrants. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
 
 ### Key Highlights
+- **New campaign progress reset fixed** - Starting a brand-new campaign (including after fully restarting the game or quitting on Day 1) no longer loads the previous campaign's quest states, Skill Points, or unlocked skills for the same save slot/biome/challenge.
+- **Outermost Walls Only refreshes immediately** - Toggling the Map option now updates wall symbols on the next frame instead of waiting for a background scan.
+- **Possession Quick-Bar clicks contained** - Clicking a role chip no longer also sends that click through to the game.
+- **Dawn Ledger baselines fixed** - Hiding the Kingdom Card no longer produces stale multi-day income summaries when the card is re-enabled.
+- **Dock Portal map icon restyled** - Warm oak frame with a subtle sea-glass core replaces the bright cyan frame, matching the rest of the medieval pixel-art map icons.
+- **Distinct Monitor census icons (30550 request)** - Berserker (crossed axes), Ninja (shuriken), Javelin Thrower (javelin), and Vagrant (pointed hood) no longer share the Builder/Archer/citizen icons.
 - **Dedicated MAP tab (12-tab menu)** — All map controls in one place: Enable Interactive Map, Nearby 260m default, Minimap Reveal All (`Ctrl+F`), Hide Obtained Hermits & Lit Statues, **Hide Lit Tech Shrines**, Rounded Capsule style, Map Position, Map Markers, and Default Map Category Filter. Quick-Search entries now jump straight to the Map tab.
 - **Hide Lit Tech Shrines (Map)** — Mason Shrines (Stone age) and Era Tech Shrines (Iron/tech age) can be hidden from the top Island Map once their technology is unlocked and the shrine is lit, independently from the Hermit/Statue filter.
 - **Archer & Tower Accuracy slider (`Army` tab)** — 0% = vanilla arrow spread/water-drop chance, 100% = pinpoint accuracy for both ground archers and archer towers, with no permanent changes to enemy arrow assets.

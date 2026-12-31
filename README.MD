@@ -6,7 +6,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.8.6-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.6)
+[![Release](https://img.shields.io/badge/Release-v0.8.7-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.7)
 [![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
 [![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)
@@ -21,7 +21,7 @@
 [Features](#features) •
 [Preview Gallery](#in-game-preview-gallery) •
 [Installation](#installation) •
-[Latest Release Notes](#latest-release-notes-v085) •
+[Latest Release Notes](#latest-release-notes-v087) •
 [FAQ](#frequently-asked-questions-faq)
 
 </div>
@@ -163,7 +163,7 @@ It expands normal campaigns and optional sandbox play with:
 
 ## Installation
 
-1. Download **`KingdomEnhanced-v0.8.6.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.6)**.
+1. Download **`KingdomEnhanced-v0.8.7.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.7)**.
 2. Extract **`version.dll`** into your **Kingdom Two Crowns** game folder (next to `KingdomTwoCrowns.exe`):
    - *Example Steam path:* `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
 3. Launch the game and press **`F1`** to open the menu.
@@ -202,12 +202,13 @@ ShowGoldOutline=1
 
 ---
 
-## Latest Release Notes (v0.8.6)
+## Latest Release Notes (v0.8.7)
 
-`v0.8.6` is a hotfix for the Spawner → Hermit buttons: spawning any hermit (Stable/Horse, Baker, Ballista, Horn, Fire, Warrior/Knight, Persephone, Demolisher) no longer crashes the game. It also includes everything from `v0.8.5`: reliable new-campaign quest and skill resets, instant **Outermost Walls Only** refresh, contained possession quick-bar clicks, independent Dawn Ledger tracking, the restyled oak/sea-glass **Dock Portal** icon, and distinct **Kingdom Monitor** census icons for Berserkers, Ninjas, Javelin Throwers, and Vagrants. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+`v0.8.7` is a hotfix for a random combat crash: Catapults no longer crash the game when their scanner acquires a target (a GameObject/Component getter mismatch in the Catapult cave-target filter). It also includes everything from `v0.8.6` and `v0.8.5`: the Spawn Hermit crash fix, reliable new-campaign quest and skill resets, instant **Outermost Walls Only** refresh, contained possession quick-bar clicks, independent Dawn Ledger tracking, the restyled oak/sea-glass **Dock Portal** icon, and distinct **Kingdom Monitor** census icons for Berserkers, Ninjas, Javelin Throwers, and Vagrants. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
 
 ### Key Highlights
-- **Spawn Hermit crash fixed (hotfix, 30550 report)** - All eight Spawner → Hermit buttons now spawn their hermit under `World.gameLayer` without faulting after instantiation; verified live across Stable/Horse, Baker, Ballista, Horn, Fire, Warrior/Knight, Persephone, and Demolisher.
+- **Catapult random crash fixed (hotfix, 42cavendish report)** - Catapults no longer crash while scanning or firing at enemies: the cave-target filter now uses `GameObject.get_transform` on the scanned GameObject instead of the Component getter. Two related latent Instantiate getter mix-ups in the Special Weapon equip paths were also fixed.
+- **Spawn Hermit crash fixed (v0.8.6, 30550 report)** - All eight Spawner → Hermit buttons now spawn their hermit under `World.gameLayer` without faulting after instantiation; verified live across Stable/Horse, Baker, Ballista, Horn, Fire, Warrior/Knight, Persephone, and Demolisher.
 - **New campaign progress reset fixed (v0.8.5)** - Starting a brand-new campaign (including after fully restarting the game or quitting on Day 1) no longer loads the previous campaign's quest states, Skill Points, or unlocked skills for the same save slot/biome/challenge.
 - **Outermost Walls Only refreshes immediately** - Toggling the Map option now updates wall symbols on the next frame instead of waiting for a background scan.
 - **Possession Quick-Bar clicks contained** - Clicking a role chip no longer also sends that click through to the game.

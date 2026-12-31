@@ -6,7 +6,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.8.1-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.0)
+[![Release](https://img.shields.io/badge/Release-v0.8.2-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.2)
 [![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
 [![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)
@@ -18,7 +18,7 @@
 **Kingdom Enhanced** is a standalone native C++20 expansion, tactical HUD, and sandbox suite for **Kingdom Two Crowns** (`v2.5.5`, 64-bit IL2CPP, DirectX 11 & DirectX 12) — zero mod loaders required, just drop `version.dll` into your game folder and press **`F1`**.
 
 [Preview Gallery](#in-game-preview-gallery) •
-[What's New in v0.8.0](#whats-new-in-v080) •
+[What's New in v0.8.2](#whats-new-in-v082) •
 [Features](#features) •
 [Hotkeys](#default-controls--hotkeys) •
 [Installation](#installation) •
@@ -89,9 +89,9 @@
 
 ---
 
-## What's New in `v0.8.0`
+## What's New in `v0.8.2`
 
-`v0.8.0` transforms **Kingdom Enhanced** from a sandbox trainer into a balanced gameplay expansion. Fresh installs open cleanly in **Enhanced Story Mode**, while cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+`v0.8.2` is the current stable release: it keeps the balanced **Enhanced Story Mode** foundation introduced in `v0.8.0`, adds full 7-language support (including Arabic RTL), hardens D3D11/D3D12 and save safety, and fixes the Big Bag performance issue (#53). Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
 
 ### Story Mode vs. Sandbox Mode
 
@@ -103,6 +103,7 @@
 > Switching back from **Sandbox Mode** to **Story Mode** automatically preserves your Sandbox sliders, cheats, and Hero Mode settings in `KingdomEnhanced_Sandbox.ini` and restores them whenever you re-enable Sandbox. Existing `v0.7.5-alpha` configs migrate automatically.
 
 ### Key Highlights
+- **`v0.8.2` Hardening & Hotfix #53** — Big Bag now stays smooth with 300–1,000 coins (no physics FPS drops), full 7-language Encyclopedia/map/mount/DLC coverage with Arabic RTL, weather and season fixes, and D3D12 resize/readback hardening.
 - **Conquest Mode, 5-Branch Quest Tree & 15 Skill Nodes** — Balanced Coin/Gem Portal Spoils, scalable Retaliation waves (`0.0x`–`2.0x`), Portal Threat Previews, Post-Wave Summary banners, 15 tiered quests with `[J]` Banker interaction & speech bubbles, Challenge Presets (`Standard`, `Ironman`, `Speedrun`, `Peaceful`), and **`[R]` Commander's Rally** with full SP Respec.
 - **Royal Possession (`P`)** — Step off the Monarch and directly play as Archers, Knights (`[F]` Dash-Charge), Builders (`[F]` Auto-Build), Farmers (`[F]` Auto-Farm), Pikemen, Ninjas, Berserkers, Javelin Throwers, Shield Peasants, Dogs, and Boars across all 6 DLCs (including Dead Lands).
 - **Custom Moons (`Settings → Design & Visuals`)** — Animated **Bleeding Eye Blood Moon** (live Monarch gaze tracking, dripping blood & `4.8s` shatter reveal) and spinning **Tsukuyomi Retaliation Moon**, both toggleable back to **Normal (Vanilla)**.
@@ -134,7 +135,7 @@
 
 ### Sandbox & Cheats Mode Features *(Unlocked via `Settings → Unlock Sandbox & Cheats Mode`)*
 6. **Player** — God Mode, Infinite Stamina, No Tool/Mount Cooldowns, Auto-Feed Mount, Auto-Gallop, Speed & Animation Scaling, Charge Damage Boost, Quick Teleport, all 12 Divine Weapons, and **Royal Possession Hero Mode** (Shield / Rapid / Speed / `[X]` Summon Monarch).
-7. **Economy** — Quick Coins/Gems, Big Bag (`100`–`1000`), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Coin Shrines, Global Ground Coin Sweep & Royal Banker Vault controls.
+7. **Economy** — Quick Coins/Gems, Big Bag (`100`–`1000`, smooth at 300+ coins after #53), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Coin Shrines, Global Ground Coin Sweep & Royal Banker Vault controls.
 8. **Army** — Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, Drop Tools & Weapons, Squad Rally (L/R), Fire Arrows, Elite Knights, Berserker Rage, Ninja Speed & Ballista/Catapult reload controls (`0.10x`–`2.00x`).
 9. **Kingdom** — Weather/Seasons, Lock Summer, Persistent Clear Weather, Day Time Scale, Instant Build, Cancel Construction & Refund, Unmark Trees & Refund, Mark Any Interior Tree, Camp Protection, Larger Camps, Rapid Citizen Housing & 3 Hidden Vanilla Rules.
 10. **Spawner** — Citizens, Hermits, Animals, 27+ Regional Mount Variants (with cross-DLC persistence), and Greed at your chosen target location.
@@ -170,11 +171,11 @@
 
 ## Installation
 
-1. Download **`KingdomEnhanced-v0.8.0.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.0)**.
+1. Download **`KingdomEnhanced-v0.8.2.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.2)**.
 2. Extract **`version.dll`** into your **Kingdom Two Crowns** game folder (next to `KingdomTwoCrowns.exe`):
    - *Example Steam path:* `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
 3. Launch the game and press **`F1`** to open the menu.
-4. *(Upgrading from `v0.7.5-alpha`?)* Simply replace **`version.dll`** — your settings and Sandbox preferences migrate automatically.
+4. *(Upgrading from an older release?)* Simply replace **`version.dll`** — your settings and Sandbox preferences migrate automatically.
 
 > Verify file integrity against the attached **`SHA256SUMS.txt`**. Only one `version.dll` proxy mod can be in the game folder at a time.
 
@@ -211,8 +212,11 @@ ShowGoldOutline=1
 
 ## Frequently Asked Questions (FAQ)
 
-#### Q: Where did the Player / Economy / Army / Kingdom / Spawner / Hard Mode tabs go in `v0.8.0`?
-**A:** Fresh `v0.8.0` installs launch in **Enhanced Story Mode** to preserve balanced progression. Open **`Settings`** and toggle **Unlock Sandbox & Cheats Mode** to reveal all 11 tabs, cheat hotkeys, and map teleports/destroys. Turning it back off cleanly saves your Sandbox config for later.
+#### Q: Where are the Player / Economy / Army / Kingdom / Spawner / Hard Mode tabs?
+**A:** Fresh installs launch in **Enhanced Story Mode** to preserve balanced progression. Open **`Settings`** and toggle **Unlock Sandbox & Cheats Mode** to reveal all 11 tabs, cheat hotkeys, and map teleports/destroys. Turning it back off cleanly saves your Sandbox config for later.
+
+#### Q: Does Big Bag still cause FPS drops with many coins?
+**A:** No. Since the refreshed `v0.8.2` package (issue #53), Big Bag coins are parked safely inside the purse without simulating hundreds of physics bodies, so 300–1,000 coin purses stay smooth even on lower-end hardware such as Steam Deck.
 
 #### Q: Does this mod work with the latest Steam / GOG release of Kingdom Two Crowns?
 **A:** Yes — verified live on **Kingdom Two Crowns `v2.5.5`** (64-bit Unity IL2CPP) across both DirectX 11 and DirectX 12.
@@ -247,7 +251,7 @@ ShowGoldOutline=1
 
 ## Credits & Acknowledgments
 
-- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0` Expansion)
+- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0`–`v0.8.2` Releases)
 - **@Zeternal-1 & Community Testers** — Extensive multi-build testing across campaigns & DLCs, detailed bug reports, tooltip/UX suggestions, and gameplay/design feedback
 - **Dear ImGui** (Omar Cornut) — Immediate mode graphical user interface library
 - **MinHook** (Tsuda Kageyu) — Minimalistic x86/x64 API Hooking Library

@@ -6,7 +6,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.8.2-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.2)
+[![Release](https://img.shields.io/badge/Release-v0.8.3-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.3)
 [![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
 [![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)
@@ -18,7 +18,7 @@
 **Kingdom Enhanced** is a standalone native C++20 expansion, tactical HUD, and sandbox suite for **Kingdom Two Crowns** (`v2.5.5`, 64-bit IL2CPP, DirectX 11 & DirectX 12) — zero mod loaders required, just drop `version.dll` into your game folder and press **`F1`**.
 
 [Preview Gallery](#in-game-preview-gallery) •
-[What's New in v0.8.2](#whats-new-in-v082) •
+[What's New in v0.8.3](#whats-new-in-v083) •
 [Features](#features) •
 [Hotkeys](#default-controls--hotkeys) •
 [Installation](#installation) •
@@ -89,9 +89,9 @@
 
 ---
 
-## What's New in `v0.8.2`
+## What's New in `v0.8.3`
 
-`v0.8.2` is the current stable release: it keeps the balanced **Enhanced Story Mode** foundation introduced in `v0.8.0`, adds full 7-language support (including Arabic RTL), hardens D3D11/D3D12 and save safety, and fixes the Big Bag performance issue (#53). Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+`v0.8.3` is the current stable release. It keeps the balanced **Enhanced Story Mode** foundation, full 7-language support (including Arabic RTL), D3D11/D3D12 and save hardening, and the v0.8.2 Big Bag performance fix, and adds a dedicated **MAP** tab, hide-lit-tech-shrines support, archer/tower accuracy controls, camp-aware **Cut All Trees**, and the issue #54 fixes. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
 
 ### Story Mode vs. Sandbox Mode
 
@@ -103,7 +103,12 @@
 > Switching back from **Sandbox Mode** to **Story Mode** automatically preserves your Sandbox sliders, cheats, and Hero Mode settings in `KingdomEnhanced_Sandbox.ini` and restores them whenever you re-enable Sandbox. Existing `v0.7.5-alpha` configs migrate automatically.
 
 ### Key Highlights
-- **`v0.8.2` Hardening & Hotfix #53** — Big Bag now stays smooth with 300–1,000 coins (no physics FPS drops), full 7-language Encyclopedia/map/mount/DLC coverage with Arabic RTL, weather and season fixes, and D3D12 resize/readback hardening.
+- **Dedicated MAP tab (12-tab menu)** — All map controls in one place: Enable Interactive Map, Nearby 260m default, Minimap Reveal All (`Ctrl+F`), Hide Obtained Hermits & Lit Statues, **Hide Lit Tech Shrines**, Rounded Capsule style, Map Position, Map Markers, and Default Map Category Filter. Quick-Search entries now jump straight to the Map tab.
+- **Hide Lit Tech Shrines (Map)** — Mason Shrines (Stone age) and Era Tech Shrines (Iron/tech age) can be hidden from the top Island Map once their technology is unlocked and the shrine is lit, independently from the Hermit/Statue filter.
+- **Archer & Tower Accuracy slider (`Army` tab)** — 0% = vanilla arrow spread/water-drop chance, 100% = pinpoint accuracy for both ground archers and archer towers, with no permanent changes to enemy arrow assets.
+- **Cut All Trees respects camp protection** — Now honors **Protect Vagrant Camps** and **Protect Merchant Camp** checkboxes; uncheck either to include those camp trees instead of always protecting them.
+- **Issue #54 fixes** — Map clicks while the F1 menu is open (including teleport), duplicate Boat/Wharf icon, Elite Knight coin throwback, camp spawn interval/cap after sailing, distinct Cliff vs Dock portal icon, and Big Bag visual cap (120 rendered coins with layered purse pile).
+- **`v0.8.2` Hardening & Hotfix #53** — Big Bag stays smooth with 300–1,000 coins (no physics FPS drops), full 7-language Encyclopedia/map/mount/DLC coverage with Arabic RTL, weather and season fixes, and D3D12 resize/readback hardening.
 - **Conquest Mode, 5-Branch Quest Tree & 15 Skill Nodes** — Balanced Coin/Gem Portal Spoils, scalable Retaliation waves (`0.0x`–`2.0x`), Portal Threat Previews, Post-Wave Summary banners, 15 tiered quests with `[J]` Banker interaction & speech bubbles, Challenge Presets (`Standard`, `Ironman`, `Speedrun`, `Peaceful`), and **`[R]` Commander's Rally** with full SP Respec.
 - **Royal Possession (`P`)** — Step off the Monarch and directly play as Archers, Knights (`[F]` Dash-Charge), Builders (`[F]` Auto-Build), Farmers (`[F]` Auto-Farm), Pikemen, Ninjas, Berserkers, Javelin Throwers, Shield Peasants, Dogs, and Boars across all 6 DLCs (including Dead Lands).
 - **Custom Moons (`Settings → Design & Visuals`)** — Animated **Bleeding Eye Blood Moon** (live Monarch gaze tracking, dripping blood & `4.8s` shatter reveal) and spinning **Tsukuyomi Retaliation Moon**, both toggleable back to **Normal (Vanilla)**.
@@ -129,17 +134,18 @@
 ### Core Story Mode Features *(Always Available)*
 1. **Conquest** — Overview, Retaliation Wave Intensity & Per-Island Scaling, Portal Spoils & Threat Preview, Post-Wave Summary, 5-Branch Quest Journal, 5-Island Campaign Tracker, 15 Spendable Skill Nodes (`[R]` Rally + Respec), Challenge Presets & optional Royal Narrator.
 2. **Monitor** — Live 2-row Top-Left census strip, Island POIs list, Encyclopedia Catalog, and Tactical Radar (teleports locked in Story Mode).
-3. **Music Hub** — Full campaign/biome soundtrack jukebox, live seekbar, speed/pitch (`0.50x`–`2.00x`), Repeat/Shuffle, Lock Track, persistent Favorites, Music-Only Mode & media hotkeys.
-4. **Settings** — Story/Sandbox Mode switch, 7 Languages (EN, ZH, KO, ES, DE, FR, AR RTL), **Design & Visuals** (Custom Moons, Rounded Capsule Map, Diegetic HUD Theme, Stamina Style), Module Toggles (`Show Detailed Tooltips`, `Hide Obtained Hermits & Lit Statues`), UI/Font 4K scaling presets, full Hotkey rebinding, Keybind Conflict Highlighter, Presets & 2 Custom Profile Slots, Discord Rich Presence, and Diagnostic Export.
-5. **Logs** — Live filterable runtime activity log (`All`, `Action`, `Success`, `Error`, `Detail`).
+3. **Map** — Dedicated map settings hub: map module toggle, Nearby 260m default, Reveal All (`Ctrl+F`), Hide Obtained Hermits & Lit Statues, Hide Lit Tech Shrines, Rounded Capsule style, Map Position, Map Markers, and Default Map Category Filter.
+4. **Music Hub** — Full campaign/biome soundtrack jukebox, live seekbar, speed/pitch (`0.50x`–`2.00x`), Repeat/Shuffle, Lock Track, persistent Favorites, Music-Only Mode & media hotkeys.
+5. **Settings** — Story/Sandbox Mode switch, 7 Languages (EN, ZH, KO, ES, DE, FR, AR RTL), **Design & Visuals** (Custom Moons, Diegetic HUD Theme, Stamina Style), Module Toggles (`Show Detailed Tooltips`), UI/Font 4K scaling presets, full Hotkey rebinding, Keybind Conflict Highlighter, Presets & 2 Custom Profile Slots, Discord Rich Presence, and Diagnostic Export.
+6. **Logs** — Live filterable runtime activity log (`All`, `Action`, `Success`, `Error`, `Detail`).
 
 ### Sandbox & Cheats Mode Features *(Unlocked via `Settings → Unlock Sandbox & Cheats Mode`)*
-6. **Player** — God Mode, Infinite Stamina, No Tool/Mount Cooldowns, Auto-Feed Mount, Auto-Gallop, Speed & Animation Scaling, Charge Damage Boost, Quick Teleport, all 12 Divine Weapons, and **Royal Possession Hero Mode** (Shield / Rapid / Speed / `[X]` Summon Monarch).
-7. **Economy** — Quick Coins/Gems, Big Bag (`100`–`1000`, smooth at 300+ coins after #53), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Coin Shrines, Global Ground Coin Sweep & Royal Banker Vault controls.
-8. **Army** — Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, Drop Tools & Weapons, Squad Rally (L/R), Fire Arrows, Elite Knights, Berserker Rage, Ninja Speed & Ballista/Catapult reload controls (`0.10x`–`2.00x`).
-9. **Kingdom** — Weather/Seasons, Lock Summer, Persistent Clear Weather, Day Time Scale, Instant Build, Cancel Construction & Refund, Unmark Trees & Refund, Mark Any Interior Tree, Camp Protection, Larger Camps, Rapid Citizen Housing & 3 Hidden Vanilla Rules.
-10. **Spawner** — Citizens, Hermits, Animals, 27+ Regional Mount Variants (with cross-DLC persistence), and Greed at your chosen target location.
-11. **Hard Mode** — Custom wave size, enemy speed, portal spawn rate, Greed Queen HP, Director Threat multipliers & No Crown Stealing.
+7. **Player** — God Mode, Infinite Stamina, No Tool/Mount Cooldowns, Auto-Feed Mount, Auto-Gallop, Speed & Animation Scaling, Charge Damage Boost, Quick Teleport, all 12 Divine Weapons, and **Royal Possession Hero Mode** (Shield / Rapid / Speed / `[X]` Summon Monarch).
+8. **Economy** — Quick Coins/Gems, Big Bag (`100`–`1000`, smooth at 300+ coins after #53), 1 Coin Everything, Buoyant Currency, Farm Output Boost, Auto-Pay Coin Shrines, Global Ground Coin Sweep & Royal Banker Vault controls.
+9. **Army** — Invincible Army, Kill Enemies, Destroy Portals, Recruit Vagrants, Max Army, Drop Tools & Weapons, Squad Rally (L/R), Fire Arrows, **Archer & Tower Accuracy (0–100%)**, Elite Knights, Berserker Rage, Ninja Speed & Ballista/Catapult reload controls (`0.10x`–`2.00x`).
+10. **Kingdom** — Weather/Seasons, Lock Summer, Persistent Clear Weather, Day Time Scale, Instant Build, Cancel Construction & Refund, Unmark Trees & Refund, Mark Any Interior Tree, Camp Protection, Camp-aware Cut All Trees, Larger Camps, Rapid Citizen Housing & 3 Hidden Vanilla Rules.
+11. **Spawner** — Citizens, Hermits, Animals, 27+ Regional Mount Variants (with cross-DLC persistence), and Greed at your chosen target location.
+12. **Hard Mode** — Custom wave size, enemy speed, portal spawn rate, Greed Queen HP, Director Threat multipliers & No Crown Stealing.
 
 ---
 
@@ -171,7 +177,7 @@
 
 ## Installation
 
-1. Download **`KingdomEnhanced-v0.8.2.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.2)**.
+1. Download **`KingdomEnhanced-v0.8.3.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.3)**.
 2. Extract **`version.dll`** into your **Kingdom Two Crowns** game folder (next to `KingdomTwoCrowns.exe`):
    - *Example Steam path:* `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
 3. Launch the game and press **`F1`** to open the menu.
@@ -213,7 +219,16 @@ ShowGoldOutline=1
 ## Frequently Asked Questions (FAQ)
 
 #### Q: Where are the Player / Economy / Army / Kingdom / Spawner / Hard Mode tabs?
-**A:** Fresh installs launch in **Enhanced Story Mode** to preserve balanced progression. Open **`Settings`** and toggle **Unlock Sandbox & Cheats Mode** to reveal all 11 tabs, cheat hotkeys, and map teleports/destroys. Turning it back off cleanly saves your Sandbox config for later.
+**A:** Fresh installs launch in **Enhanced Story Mode** to preserve balanced progression. Open **`Settings`** and toggle **Unlock Sandbox & Cheats Mode** to reveal all 12 tabs, cheat hotkeys, and map teleports/destroys. Turning it back off cleanly saves your Sandbox config for later.
+
+#### Q: Where did the map settings move in v0.8.3?
+**A:** All map controls now live in the dedicated **MAP** tab, including **Hide Lit Tech Shrines (Map)** for hiding unlocked Mason/Era tech shrines independently from the existing Hermit/Statue filter.
+
+#### Q: How do I make archers and tower archers 100% accurate?
+**A:** In Sandbox Mode open **Army → Archer & Tower Accuracy** and set it to **100%**. `0%` keeps vanilla arrow spread/water-drop randomness; `100%` removes both for ground archers and archer towers.
+
+#### Q: Why does Cut All Trees leave trees near camps?
+**A:** It honors the **Protect Vagrant Camps** and **Protect Merchant Camp** checkboxes. Uncheck either one to include that camp's trees when using Cut All Trees.
 
 #### Q: Does Big Bag still cause FPS drops with many coins?
 **A:** No. Since the refreshed `v0.8.2` package (issue #53), Big Bag coins are parked safely inside the purse without simulating hundreds of physics bodies, so 300–1,000 coin purses stay smooth even on lower-end hardware such as Steam Deck.
@@ -251,7 +266,7 @@ ShowGoldOutline=1
 
 ## Credits & Acknowledgments
 
-- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0`–`v0.8.2` Releases)
+- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0`–`v0.8.3` Releases)
 - **@Zeternal-1 & Community Testers** — Extensive multi-build testing across campaigns & DLCs, detailed bug reports, tooltip/UX suggestions, and gameplay/design feedback
 - **Dear ImGui** (Omar Cornut) — Immediate mode graphical user interface library
 - **MinHook** (Tsuda Kageyu) — Minimalistic x86/x64 API Hooking Library

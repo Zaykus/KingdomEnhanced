@@ -6,7 +6,7 @@
 
 # Kingdom Enhanced
 
-[![Release](https://img.shields.io/badge/Release-v0.8.3-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.3)
+[![Release](https://img.shields.io/badge/Release-v0.8.4-gold.svg)](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.4)
 [![Game](https://img.shields.io/badge/KTC-v2.5.5%20Verified-10B981.svg)](#frequently-asked-questions-faq)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(DX11%20%7C%20DX12)-blue.svg)](#installation)
 [![Languages](https://img.shields.io/badge/Languages-7%20(incl.%20Arabic%20RTL)-purple.svg)](#features)
@@ -21,7 +21,7 @@
 [Features](#features) •
 [Preview Gallery](#in-game-preview-gallery) •
 [Installation](#installation) •
-[Latest Release Notes](#latest-release-notes-v083) •
+[Latest Release Notes](#latest-release-notes-v084) •
 [FAQ](#frequently-asked-questions-faq)
 
 </div>
@@ -163,7 +163,7 @@ It expands normal campaigns and optional sandbox play with:
 
 ## Installation
 
-1. Download **`KingdomEnhanced-v0.8.3.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.3)**.
+1. Download **`KingdomEnhanced-v0.8.4.zip`** from **[Releases](https://github.com/Zaykus/KingdomEnhanced/releases/tag/v0.8.4)**.
 2. Extract **`version.dll`** into your **Kingdom Two Crowns** game folder (next to `KingdomTwoCrowns.exe`):
    - *Example Steam path:* `C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns\`
 3. Launch the game and press **`F1`** to open the menu.
@@ -202,9 +202,9 @@ ShowGoldOutline=1
 
 ---
 
-## Latest Release Notes (v0.8.3)
+## Latest Release Notes (v0.8.4)
 
-`v0.8.3` is the current stable release. It keeps the balanced **Enhanced Story Mode** foundation, full 7-language support (including Arabic RTL), D3D11/D3D12 and save hardening, and the v0.8.2 Big Bag performance fix, and adds a dedicated **MAP** tab, hide-lit-tech-shrines support, archer/tower accuracy controls, camp-aware **Cut All Trees**, and the issue #54 fixes. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+`v0.8.4` is the current stable release. It is a focused community follow-up that adds the **Outermost Walls Only** map toggle, distinct **Dock Portal / Teleporter / Lighthouse** icons, and fixes the newly reported issues: retaliation escalation now uses vanilla global portal scaling by default (Per-Island scaling is opt-in), Catapults no longer fire into Cliff Portal caves, Pikemen get their own census icon, the Dog keeps pace with player speed boosts, and the citizen count / DropTool after sailing is fixed. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
 
 ### Key Highlights
 - **Dedicated MAP tab (12-tab menu)** — All map controls in one place: Enable Interactive Map, Nearby 260m default, Minimap Reveal All (`Ctrl+F`), Hide Obtained Hermits & Lit Statues, **Hide Lit Tech Shrines**, Rounded Capsule style, Map Position, Map Markers, and Default Map Category Filter. Quick-Search entries now jump straight to the Map tab.
@@ -249,6 +249,12 @@ ShowGoldOutline=1
 
 #### Q: Does Big Bag still cause FPS drops with many coins?
 **A:** No. Since the refreshed `v0.8.2` package (issue #53), Big Bag coins are parked safely inside the purse without simulating hundreds of physics bodies, so 300–1,000 coin purses stay smooth even on lower-end hardware such as Steam Deck.
+
+#### Q: Why are retaliation waves no longer stuck at 30 Greedlings?
+**A:** Per-Island Retaliation Scaling was keeping early-island retaliation waves below the vanilla 5/8/10/13/15 portal thresholds. In `v0.8.4` it is **OFF by default** so vanilla campaign-wide escalation applies and Flyers, Crown Stealers, and Breeders appear normally. You can still opt in from the **Conquest** tab if you want island-scoped scaling.
+
+#### Q: Why does the Dog lag behind at high speed?
+**A:** Fixed in `v0.8.4`: the Dog now inherits your effective player speed multiplier (speed boosts and mount speed bonuses), matching its v0.7.5 behaviour.
 
 #### Q: Does this mod work with the latest Steam / GOG release of Kingdom Two Crowns?
 **A:** Yes — verified live on **Kingdom Two Crowns `v2.5.5`** (64-bit Unity IL2CPP) across both DirectX 11 and DirectX 12.

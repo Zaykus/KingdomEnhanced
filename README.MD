@@ -17,14 +17,40 @@
 
 **Kingdom Enhanced** is a standalone native C++20 expansion, tactical HUD, and sandbox suite for **Kingdom Two Crowns** (`v2.5.5`, 64-bit IL2CPP, DirectX 11 & DirectX 12) — zero mod loaders required, just drop `version.dll` into your game folder and press **`F1`**.
 
-[Preview Gallery](#in-game-preview-gallery) •
-[What's New in v0.8.3](#whats-new-in-v083) •
+[What Does It Do?](#what-does-kingdom-enhanced-do) •
 [Features](#features) •
-[Hotkeys](#default-controls--hotkeys) •
+[Preview Gallery](#in-game-preview-gallery) •
 [Installation](#installation) •
+[Latest Release Notes](#latest-release-notes-v083) •
 [FAQ](#frequently-asked-questions-faq)
 
 </div>
+
+---
+
+## What Does Kingdom Enhanced Do?
+
+**Kingdom Enhanced** is a standalone native C++20 expansion for **Kingdom Two Crowns** (`v2.5.5`, 64-bit IL2CPP, DirectX 11 & DirectX 12). It requires **no mod loaders** — drop `version.dll` into the game folder and press **`F1`**.
+
+It expands normal campaigns and optional sandbox play with:
+
+- **HUD, Map & Monitoring:** Top status bar, bottom-waterline pixel-art Island Map with filters/markers/teleport actions, tactical Monitor strip and radar, live census, quest tracker and mount stamina gauge.
+- **Conquest & Progression:** 5-branch Royal Conquest Journal with 15 spendable skill nodes, Challenge Presets (`Standard`, `Ironman`, `Speedrun`, `Peaceful`), Portal Spoils, Retaliation scaling, Post-Wave Summary and Dawn Kingdom Ledger.
+- **Royal Possession (`P`):** Step off the Monarch and play directly as Archers, Knights, Builders, Farmers, Pikemen, Ninjas, Berserkers, Javelin Throwers, Shield Peasants, Dogs and Boars across all 6 DLCs.
+- **Army, Economy & Kingdom Controls:** Fire Arrows, Archer & Tower Accuracy slider, Elite Knights, siege engine tuning, Big Bag and vault automation, instant build, forest/camp management, weather and season controls.
+- **Visuals, Audio & Accessibility:** Bleeding Eye Blood Moon, Tsukuyomi Retaliation Moon, Diegetic Pixel-Art HUD, Cinematic Photo Mode, **Royal Music Hub** jukebox, optional **Royal Narrator** subtitles/voice, full 7-language support (English, Chinese, Korean, Spanish, German, French, Arabic RTL).
+- **Sandbox & Cheats (opt-in):** Player, Economy, Army, Kingdom, Spawner and Hard Mode tabs, unit spawning, map right-click POI actions, quick teleport and configurable cheat hotkeys.
+- **Vanilla Engine Fix Pack:** Optional `v2.5.5` fixes for late-game stutter, memory leaks, log spam, PlayFab polling and lighting performance.
+- **All 6 DLC Biomes:** Medieval (Classic), Shogun, Dead Lands, Norse Lands, Call of Olympus and Pharaoh Lands.
+
+### Story Mode vs. Sandbox Mode
+
+| Mode | What's Available | Best For |
+| :--- | :--- | :--- |
+| **Enhanced Story Mode** *(Default)* | Conquest Quests, 5 Skill Branches, Portal Spoils, Retaliation Scaling, Challenge Presets, Base Royal Possession (`P`), Waterline Map (read-only), Monitor, Music Hub, Pre-Dusk Recall Bell (`B`), Photo Mode (`F9`), Custom Moons & Engine Fixes | Full vanilla-faithful playthroughs with deeper progression and zero accidental cheating |
+| **Sandbox & Cheats Mode** *(Opt-In in Settings)* | Everything above **plus** Player, Economy, Army, Kingdom, Spawner, Hard Mode, Possession Hero Mode (`Shield` / `Rapid` / `Speed` / `[X]` Summon Monarch), cheat hotkeys, and map right-click / double-click teleport & destroy actions | Testing builds, creative kingdoms, custom challenges, and classic trainer play |
+
+> Switching back from **Sandbox Mode** to **Story Mode** automatically preserves your Sandbox sliders, cheats, and Hero Mode settings in `KingdomEnhanced_Sandbox.ini` and restores them whenever you re-enable Sandbox. Existing `v0.7.5-alpha` configs migrate automatically.
 
 ---
 
@@ -86,46 +112,6 @@
 </table>
 
 </div>
-
----
-
-## What's New in `v0.8.3`
-
-`v0.8.3` is the current stable release. It keeps the balanced **Enhanced Story Mode** foundation, full 7-language support (including Arabic RTL), D3D11/D3D12 and save hardening, and the v0.8.2 Big Bag performance fix, and adds a dedicated **MAP** tab, hide-lit-tech-shrines support, archer/tower accuracy controls, camp-aware **Cut All Trees**, and the issue #54 fixes. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
-
-### Story Mode vs. Sandbox Mode
-
-| Mode | What's Available | Best For |
-| :--- | :--- | :--- |
-| **Enhanced Story Mode** *(Default)* | Conquest Quests, 5 Skill Branches, Portal Spoils, Retaliation Scaling, Challenge Presets, Base Royal Possession (`P`), Waterline Map (read-only), Monitor, Music Hub, Pre-Dusk Recall Bell (`B`), Photo Mode (`F9`), Custom Moons & Engine Fixes | Full vanilla-faithful playthroughs with deeper progression and zero accidental cheating |
-| **Sandbox & Cheats Mode** *(Opt-In in Settings)* | Everything above **plus** Player, Economy, Army, Kingdom, Spawner, Hard Mode, Possession Hero Mode (`Shield` / `Rapid` / `Speed` / `[X]` Summon Monarch), cheat hotkeys, and map right-click / double-click teleport & destroy actions | Testing builds, creative kingdoms, custom challenges, and classic trainer play |
-
-> Switching back from **Sandbox Mode** to **Story Mode** automatically preserves your Sandbox sliders, cheats, and Hero Mode settings in `KingdomEnhanced_Sandbox.ini` and restores them whenever you re-enable Sandbox. Existing `v0.7.5-alpha` configs migrate automatically.
-
-### Key Highlights
-- **Dedicated MAP tab (12-tab menu)** — All map controls in one place: Enable Interactive Map, Nearby 260m default, Minimap Reveal All (`Ctrl+F`), Hide Obtained Hermits & Lit Statues, **Hide Lit Tech Shrines**, Rounded Capsule style, Map Position, Map Markers, and Default Map Category Filter. Quick-Search entries now jump straight to the Map tab.
-- **Hide Lit Tech Shrines (Map)** — Mason Shrines (Stone age) and Era Tech Shrines (Iron/tech age) can be hidden from the top Island Map once their technology is unlocked and the shrine is lit, independently from the Hermit/Statue filter.
-- **Archer & Tower Accuracy slider (`Army` tab)** — 0% = vanilla arrow spread/water-drop chance, 100% = pinpoint accuracy for both ground archers and archer towers, with no permanent changes to enemy arrow assets.
-- **Cut All Trees respects camp protection** — Now honors **Protect Vagrant Camps** and **Protect Merchant Camp** checkboxes; uncheck either to include those camp trees instead of always protecting them.
-- **Issue #54 fixes** — Map clicks while the F1 menu is open (including teleport), duplicate Boat/Wharf icon, Elite Knight coin throwback, camp spawn interval/cap after sailing, distinct Cliff vs Dock portal icon, and Big Bag visual cap (120 rendered coins with layered purse pile).
-- **`v0.8.2` Hardening & Hotfix #53** — Big Bag stays smooth with 300–1,000 coins (no physics FPS drops), full 7-language Encyclopedia/map/mount/DLC coverage with Arabic RTL, weather and season fixes, and D3D12 resize/readback hardening.
-- **Conquest Mode, 5-Branch Quest Tree & 15 Skill Nodes** — Balanced Coin/Gem Portal Spoils, scalable Retaliation waves (`0.0x`–`2.0x`), Portal Threat Previews, Post-Wave Summary banners, 15 tiered quests with `[J]` Banker interaction & speech bubbles, Challenge Presets (`Standard`, `Ironman`, `Speedrun`, `Peaceful`), and **`[R]` Commander's Rally** with full SP Respec.
-- **Royal Possession (`P`)** — Step off the Monarch and directly play as Archers, Knights (`[F]` Dash-Charge), Builders (`[F]` Auto-Build), Farmers (`[F]` Auto-Farm), Pikemen, Ninjas, Berserkers, Javelin Throwers, Shield Peasants, Dogs, and Boars across all 6 DLCs (including Dead Lands).
-- **Custom Moons (`Settings → Design & Visuals`)** — Animated **Bleeding Eye Blood Moon** (live Monarch gaze tracking, dripping blood & `4.8s` shatter reveal) and spinning **Tsukuyomi Retaliation Moon**, both toggleable back to **Normal (Vanilla)**.
-- **Bottom-Waterline 11×11 Pixel-Art Map & Diegetic HUD** — Shaded pixel icons over the bottom water reflection, live hover telemetry (Wall HP %, camp counts, coin/gem costs), Waterline Event Ripples, optional **Diegetic Pixel-Art HUD Theme** with Day/Night Astrolabe dial, Global HUD Opacity & Idle Auto-Fade, and Dawn Kingdom Ledger.
-- **Menu UX Overhaul & Quick-Search (`Ctrl+K`)** — Live search across `80+` controls, `★ Favorites` pinning, clickable numeric slider inputs, selective 1-line hover tooltips (`Show Detailed Tooltips`), Keybind Conflict Highlighter, and One-Click Sanitized Diagnostic Export.
-- **Pre-Dusk Recall Bell (`B` / Auto Dusk) & Comfort Extras** — Pulls workers, farmers, archers, pikemen, knights, and squads inside walls; plus Drop-Free Vault Streaming, Smart Auto-Mount Recovery, Per-Mood Ambient Weather, **Royal Narrator** (OFF by default), **Skip Tutorial Ghost** (OFF by default), **Cinematic Photo Mode** (`F9`/`F10`), and optional **Discord Rich Presence**.
-- **Vanilla Engine Fix Pack (`v2.5.5`)** — Optional 18-hook suite eliminating late-game stutters, throttling background PlayFab polling, silencing combat log spam, plugging memory leaks, optimizing 100+ light rendering, and exposing 3 hidden vanilla rules.
-
-<details>
-<summary><b>Earlier v0.7.0 – v0.7.5-alpha Highlights (for players upgrading from v0.6.x)</b></summary>
-
-- **Full Pharaoh Lands DLC Support**: All 4 Pharaoh Divine Weapons (**Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, **Scepter of Khonsu**), 7 Pharaoh Mounts (**Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, **Skeleton Horse**), **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, and sandstorm suppression.
-- **Royal Music Hub**: Full native soundtrack jukebox with seekbar, speed/pitch (`0.50x`–`2.00x`), repeat/shuffle, lock track, favorites, Music-Only Mode, and media hotkeys.
-- **10-Tab Menu Redesign, Blood Moon Countdown, Auto-Repair Walls, Auto-Feed Mount, Auto-Gallop, Auto-Pay Coin Shrines & Remote Shop (`1`–`7`)**.
-- **DirectX 11/12 Hardening, Read-Only Update Notifier & Full 7-Language Localization** (EN, ZH, KO, ES, DE, FR, AR RTL).
-
-</details>
 
 ---
 
@@ -213,6 +199,37 @@ UIScale=1.00          ; 0.75x - 2.50x display scale
 ShowOverheadMarker=1
 ShowGoldOutline=1
 ```
+
+---
+
+## Latest Release Notes (v0.8.3)
+
+`v0.8.3` is the current stable release. It keeps the balanced **Enhanced Story Mode** foundation, full 7-language support (including Arabic RTL), D3D11/D3D12 and save hardening, and the v0.8.2 Big Bag performance fix, and adds a dedicated **MAP** tab, hide-lit-tech-shrines support, archer/tower accuracy controls, camp-aware **Cut All Trees**, and the issue #54 fixes. Fresh installs still open in **Enhanced Story Mode**; cheats, spawners, Hard Mode, and map teleports stay safely locked until you opt in under **`Settings`**.
+
+### Key Highlights
+- **Dedicated MAP tab (12-tab menu)** — All map controls in one place: Enable Interactive Map, Nearby 260m default, Minimap Reveal All (`Ctrl+F`), Hide Obtained Hermits & Lit Statues, **Hide Lit Tech Shrines**, Rounded Capsule style, Map Position, Map Markers, and Default Map Category Filter. Quick-Search entries now jump straight to the Map tab.
+- **Hide Lit Tech Shrines (Map)** — Mason Shrines (Stone age) and Era Tech Shrines (Iron/tech age) can be hidden from the top Island Map once their technology is unlocked and the shrine is lit, independently from the Hermit/Statue filter.
+- **Archer & Tower Accuracy slider (`Army` tab)** — 0% = vanilla arrow spread/water-drop chance, 100% = pinpoint accuracy for both ground archers and archer towers, with no permanent changes to enemy arrow assets.
+- **Cut All Trees respects camp protection** — Now honors **Protect Vagrant Camps** and **Protect Merchant Camp** checkboxes; uncheck either to include those camp trees instead of always protecting them.
+- **Issue #54 fixes** — Map clicks while the F1 menu is open (including teleport), duplicate Boat/Wharf icon, Elite Knight coin throwback, camp spawn interval/cap after sailing, distinct Cliff vs Dock portal icon, and Big Bag visual cap (120 rendered coins with layered purse pile).
+- **`v0.8.2` Hardening & Hotfix #53** — Big Bag stays smooth with 300–1,000 coins (no physics FPS drops), full 7-language Encyclopedia/map/mount/DLC coverage with Arabic RTL, weather and season fixes, and D3D12 resize/readback hardening.
+- **Conquest Mode, 5-Branch Quest Tree & 15 Skill Nodes** — Balanced Coin/Gem Portal Spoils, scalable Retaliation waves (`0.0x`–`2.0x`), Portal Threat Previews, Post-Wave Summary banners, 15 tiered quests with `[J]` Banker interaction & speech bubbles, Challenge Presets (`Standard`, `Ironman`, `Speedrun`, `Peaceful`), and **`[R]` Commander's Rally** with full SP Respec.
+- **Royal Possession (`P`)** — Step off the Monarch and directly play as Archers, Knights (`[F]` Dash-Charge), Builders (`[F]` Auto-Build), Farmers (`[F]` Auto-Farm), Pikemen, Ninjas, Berserkers, Javelin Throwers, Shield Peasants, Dogs, and Boars across all 6 DLCs (including Dead Lands).
+- **Custom Moons (`Settings → Design & Visuals`)** — Animated **Bleeding Eye Blood Moon** (live Monarch gaze tracking, dripping blood & `4.8s` shatter reveal) and spinning **Tsukuyomi Retaliation Moon**, both toggleable back to **Normal (Vanilla)**.
+- **Bottom-Waterline 11×11 Pixel-Art Map & Diegetic HUD** — Shaded pixel icons over the bottom water reflection, live hover telemetry (Wall HP %, camp counts, coin/gem costs), Waterline Event Ripples, optional **Diegetic Pixel-Art HUD Theme** with Day/Night Astrolabe dial, Global HUD Opacity & Idle Auto-Fade, and Dawn Kingdom Ledger.
+- **Menu UX Overhaul & Quick-Search (`Ctrl+K`)** — Live search across `80+` controls, `★ Favorites` pinning, clickable numeric slider inputs, selective 1-line hover tooltips (`Show Detailed Tooltips`), Keybind Conflict Highlighter, and One-Click Sanitized Diagnostic Export.
+- **Pre-Dusk Recall Bell (`B` / Auto Dusk) & Comfort Extras** — Pulls workers, farmers, archers, pikemen, knights, and squads inside walls; plus Drop-Free Vault Streaming, Smart Auto-Mount Recovery, Per-Mood Ambient Weather, **Royal Narrator** (OFF by default), **Skip Tutorial Ghost** (OFF by default), **Cinematic Photo Mode** (`F9`/`F10`), and optional **Discord Rich Presence**.
+- **Vanilla Engine Fix Pack (`v2.5.5`)** — Optional 18-hook suite eliminating late-game stutters, throttling background PlayFab polling, silencing combat log spam, plugging memory leaks, optimizing 100+ light rendering, and exposing 3 hidden vanilla rules.
+
+<details>
+<summary><b>Earlier v0.7.0 – v0.7.5-alpha Highlights (for players upgrading from v0.6.x)</b></summary>
+
+- **Full Pharaoh Lands DLC Support**: All 4 Pharaoh Divine Weapons (**Staff of Ra**, **Book of the Dead**, **Flail of Anubis**, **Scepter of Khonsu**), 7 Pharaoh Mounts (**Camel**, **Crocodile**, **Black Cat**, **Scarab**, **Scorpion**, **Egypt Chariot**, **Skeleton Horse**), **Javelin Throwers**, **Demolisher Hermit**, **Javelin Statue**, **Lurkers**, and sandstorm suppression.
+- **Royal Music Hub**: Full native soundtrack jukebox with seekbar, speed/pitch (`0.50x`–`2.00x`), repeat/shuffle, lock track, favorites, Music-Only Mode, and media hotkeys.
+- **10-Tab Menu Redesign, Blood Moon Countdown, Auto-Repair Walls, Auto-Feed Mount, Auto-Gallop, Auto-Pay Coin Shrines & Remote Shop (`1`–`7`)**.
+- **DirectX 11/12 Hardening, Read-Only Update Notifier & Full 7-Language Localization** (EN, ZH, KO, ES, DE, FR, AR RTL).
+
+</details>
 
 ---
 

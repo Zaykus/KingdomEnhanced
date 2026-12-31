@@ -289,7 +289,7 @@ ShowGoldOutline=1
 
 ## Credits & Acknowledgments
 
-- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0`–`v0.8.3` Releases)
+- **Zaykus** — Lead Developer & Maintainer (Native C++20 Suite, DX11/DX12 Overlay, UI, Optimizations & `v0.8.0`–`v0.8.4` Releases)
 - **@Zeternal-1 & Community Testers** — Extensive multi-build testing across campaigns & DLCs, detailed bug reports, tooltip/UX suggestions, and gameplay/design feedback
 - **Dear ImGui** (Omar Cornut) — Immediate mode graphical user interface library
 - **MinHook** (Tsuda Kageyu) — Minimalistic x86/x64 API Hooking Library
